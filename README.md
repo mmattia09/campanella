@@ -153,7 +153,10 @@ timetable (**Proponi dal calendario** fills it in from your lessons). The first
 Google account that signs in owns the instance; any other account is refused.
 
 To update: `docker compose pull && docker compose up -d`. Images are tagged
-`latest` (newest `main`), `sha-<short>` and the full commit SHA, for pinning.
+`latest` (newest `main`), the release version for each
+[release](https://github.com/mmattia09/campanella/releases) (`0.1.0`, and `0.1`
+for its patches — no leading `v`), `sha-<short>` and the full commit SHA. To pin
+a release, use `image: ghcr.io/mmattia09/campanella:0.1.0` in `docker-compose.yml`.
 
 ### Configuration
 
