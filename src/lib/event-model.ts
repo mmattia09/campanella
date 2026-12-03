@@ -1,0 +1,157 @@
+/**
+ * The app's view of a calendar event, plus the pure logic built on it
+ * (classification, overlap layout, task progress). Safe for client code.
+ */
+import type { Allocation, Meta, Task } from "./meta";
+import type { DateStr, TimeStr } from "./time";
+
+export type EventKind = "lezione" | "verifica" | "evento" | "sessione" | "compito" | "blocco" | "altro";
+
+export type CalEvent = {
+  id: string;
+  title: string;
+  colorId: string | null;
+  allDay: boolean;
+  date: DateStr;
+  /** Last day covered (inclusive). */
+  endDate: DateStr;
+  start: TimeStr | null;
+  end: TimeStr | null;
+  /** Minutes from midnight in Rome, on `date`. All-day: 0 → 1440. */
+  startMin: number;
+  endMin: number;
+  startISO: string;
+  endISO: string;
+  /** The user's free text, as plain text. */
+  text: string;
+  meta: Meta | null;
+  broken: boolean;
+  recurring: boolean;
+  location: string | null;
+  htmlLink: string | null;
+  kind: EventKind;
+};
+
+const VERIFICA_RE = /\b(verifica|verifiche|compito in classe|interrogazion\w*|test|esame|simulazione)\b/i;
+const BLOCCO_RE = /\b(compiti|studio|studiare|homework)\b/i;
+
+export function classify(e: Omit<CalEvent, "kind">): EventKind {
+  if (e.meta?.kind) return e.meta.kind;
+  if (e.meta?.allocations?.length) return "blocco";
+  if (e.meta?.tasks?.length && e.allDay) return "compito";
+  if (VERIFICA_RE.test(e.title)) return "verifica";
+  if (!e.allDay && BLOCCO_RE.test(e.title)) return "blocco";
+  if (!e.allDay && e.recurring) return "lezione";
+  return "altro";
+}
+
+/** Can host homework sessions: a "compiti"/"studio" block or a session event. */
+export function isHomeworkBlock(e: CalEvent): boolean {
+  return !e.allDay && (e.kind === "blocco" || e.kind === "sessione");
+}
+
+/** Events whose outcome the app asks about once they are over. */
+export function needsOutcome(e: CalEvent, now: Date = new Date()): boolean {
+  if (e.kind !== "verifica" && e.kind !== "evento") return false;
+  // Only events the app knows about, or recognised tests, from the last 3 weeks.
+  if (!e.meta?.kind && e.kind !== "verifica") return false;
+  const end = new Date(e.endISO).getTime();
+  if (end > now.getTime()) return false;
+  if (now.getTime() - end > 21 * 86400000) return false;
+  return !e.meta?.outcome;
+}
+
+export function isPast(e: CalEvent, now: Date = new Date()): boolean {
+  return new Date(e.endISO).getTime() <= now.getTime();
+}
+
+export type Placed = { event: CalEvent; col: number; cols: number };
+
+/**
+ * Side-by-side layout for overlapping timed events: each cluster of mutually
+ * overlapping events is split into columns. Lessons go first, so an added
+ * test or event sits next to the lesson it overlaps rather than replacing it.
+ */
+export function layoutDay(events: CalEvent[]): Placed[] {
+  const timed = events
+    .filter((e) => !e.allDay)
+    .sort(
+      (a, b) =>
+        a.startMin - b.startMin ||
+        Number(b.kind === "lezione") - Number(a.kind === "lezione") ||
+        b.endMin - b.startMin - (a.endMin - a.startMin) ||
+        a.id.localeCompare(b.id),
+    );
+  const out: Placed[] = [];
+  let cluster: { event: CalEvent; col: number }[] = [];
+  let colEnds: number[] = [];
+  let clusterEnd = -1;
+  const flush = () => {
+    const cols = colEnds.length;
+    for (const c of cluster) out.push({ ...c, cols });
+    cluster = [];
+    colEnds = [];
+  };
+  for (const ev of timed) {
+    const end = Math.max(ev.endMin, ev.startMin + 15);
+    if (ev.startMin >= clusterEnd && cluster.length) flush();
+    let col = colEnds.findIndex((e) => e <= ev.startMin);
+    if (col === -1) {
+      col = colEnds.length;
+      colEnds.push(end);
+    } else colEnds[col] = end;
+    cluster.push({ event: ev, col });
+    clusterEnd = Math.max(clusterEnd, end);
+  }
+  if (cluster.length) flush();
+  return out;
+}
+
+export type TaskRef = Task & { eventId: string; eventTitle: string; eventDate: DateStr };
+export type SessionRef = Allocation & {
+  eventId: string;
+  eventTitle: string;
+  date: DateStr;
+  start: TimeStr | null;
+  end: TimeStr | null;
+  past: boolean;
+};
+export type TaskProgress = TaskRef & {
+  sessions: SessionRef[];
+  planned: number;
+  doneHours: number;
+  remaining: number;
+  /** Effective deadline: the task's own, else the day of its event. */
+  dueDate: DateStr;
+  complete: boolean;
+};
+
+export function collectTasks(events: CalEvent[], now: Date = new Date()): TaskProgress[] {
+  const tasks = new Map<string, TaskRef>();
+  const sessions = new Map<string, SessionRef[]>();
+  for (const e of events) {
+    for (const t of e.meta?.tasks ?? []) {
+      if (!tasks.has(t.id)) tasks.set(t.id, { ...t, eventId: e.id, eventTitle: e.title, eventDate: e.date });
+    }
+    for (const a of e.meta?.allocations ?? []) {
+      const list = sessions.get(a.taskId) ?? [];
+      list.push({ ...a, eventId: e.id, eventTitle: e.title, date: e.date, start: e.start, end: e.end, past: isPast(e, now) });
+      sessions.set(a.taskId, list);
+    }
+  }
+  return [...tasks.values()].map((t) => {
+    const s = (sessions.get(t.id) ?? []).sort((a, b) => (a.date + (a.start ?? "")).localeCompare(b.date + (b.start ?? "")));
+    const planned = s.reduce((n, x) => n + x.hours, 0);
+    const doneHours = s.filter((x) => x.done).reduce((n, x) => n + x.hours, 0);
+    const remaining = Math.max(0, Math.round((t.hours - planned) * 100) / 100);
+    return {
+      ...t,
+      sessions: s,
+      planned,
+      doneHours,
+      remaining,
+      dueDate: t.due ?? t.eventDate,
+      complete: !!t.done || (t.hours > 0 && doneHours >= t.hours),
+    };
+  });
+}
