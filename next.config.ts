@@ -7,6 +7,13 @@ const nextConfig: NextConfig = {
   // previous, fully dynamic model is simpler here than Cache Components.
   cacheComponents: false,
   poweredByHeader: false,
+  // No next/image in the app, so sharp is never needed. Keeping its native
+  // binaries out of the standalone output lets the Docker image build once on
+  // the CI's own platform and run unchanged on both amd64 and arm64.
+  images: { unoptimized: true },
+  outputFileTracingExcludes: {
+    "*": ["**/node_modules/sharp/**", "**/node_modules/@img/**", "**/node_modules/.pnpm/sharp@*/**", "**/node_modules/.pnpm/@img+*/**"],
+  },
   turbopack: {
     rules: {
       "*.css": {
