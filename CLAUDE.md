@@ -1,0 +1,63 @@
+# CLAUDE.md
+
+Campanella: self-hosted, mobile-first Italian school planner on top of one Google
+Calendar. Next.js 16 (App Router, Turbopack) + TypeScript + Tailwind v4, pnpm 12,
+Node 24+. See @AGENTS.md: this Next.js version differs from older ones — read
+`node_modules/next/dist/docs/` before using an unfamiliar API.
+
+## Commands
+
+```bash
+pnpm dev          # http://localhost:3000 (needs .env.local, see .env.example)
+pnpm lint         # eslint
+pnpm typecheck    # tsc --noEmit
+pnpm test         # vitest (pure modules only, src/**/*.test.ts)
+pnpm build        # standalone output in .next/standalone
+pnpm check        # all of the above, run before every push
+```
+
+## Architecture
+
+- **Source of truth is Google Calendar.** Never add tables for school data.
+  SQLite (`src/lib/db.ts`, `node:sqlite`) holds only: `kv` (owner, chosen
+  calendar, timetable, colours), `oauth` (single row of tokens), `inbox`.
+- **Event description block** (`src/lib/meta.ts`): app data is JSON between
+  `--- campanella ---` and `--- /campanella ---`. Always go through
+  `updateDescription`/`buildDescription`; never write a description by hand —
+  the user's free text must survive. Schema changes stay backwards compatible
+  (optional fields, `v: 1`).
+- `src/lib/time.ts` — all date/time logic, explicitly Europe/Rome via Intl.
+  Calendar days are `YYYY-MM-DD` strings, wall times `HH:mm`. Never use
+  `new Date().getHours()`/`toLocaleDateString()` without a time zone.
+- `src/lib/google.ts` — OAuth client, token persistence, `withGoogle()` maps
+  failures to `ReconnectError` (token gone → reconnect UI) or `GoogleError`
+  (Italian user-facing message). `SetupError` = no calendar chosen.
+- `src/lib/events.ts` — Calendar CRUD, `normalize()` to `CalEvent`. Mutations
+  read-modify-write with `fetchEvent` (uncached); `getEvent`/`listEvents` are
+  React-`cache`d per request.
+- `src/lib/event-model.ts` — client-safe types and pure logic: `classify`,
+  `layoutDay` (side-by-side columns), `collectTasks` (progress), `needsOutcome`.
+- `src/lib/tasks.ts` — tasks (`meta.tasks` on an event) and sessions
+  (`meta.allocations` on session events or existing homework blocks).
+- `src/app/actions.ts` — all server actions; each returns `ActionResult`
+  (`{ok:true,data}` or a `Failure`) instead of throwing, and authorises via
+  session or an inbox organise token (`authorize(token)`).
+- Pages in `src/app/(app)` require the session (layout calls `requireUser`);
+  `src/proxy.ts` only does a cheap cookie-presence redirect. Public:
+  `/login`, `/organizza/[token]`, `/api/*` (own auth).
+- Pages load Google data with `load()` and render `<GoogleProblem>` on failure —
+  don't throw from server components (production hides error messages).
+
+## Conventions
+
+- UI text in Italian; code, comments, commits and README in English.
+- Mobile-first; reuse the utilities in `globals.css` (`card`, `btn-*`, `input`,
+  `chip`, `label`, `section-title`) and theme tokens (`bg-surface`, `text-muted`…),
+  which handle light/dark.
+- Inputs stay at 16px (iOS zoom).
+- Keep logic that can be pure in `event-model.ts`/`schedule.ts`/`meta.ts`/`time.ts`
+  and cover it in `src/lib/__tests__`.
+- No native npm modules: the Docker build runs on the build platform and ships
+  to amd64 and arm64 (sharp is excluded from tracing in `next.config.ts`).
+- Small commits; run `pnpm check` before pushing. `main` builds and pushes
+  `ghcr.io/mmattia09/campanella:{latest,sha-…}` for amd64+arm64.
