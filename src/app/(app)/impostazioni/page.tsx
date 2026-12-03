@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { ColorSettings, CopyField, DisconnectButton } from "@/components/settings";
+import { PasskeyManager } from "@/components/passkeys";
 import { PageHeader } from "@/components/ui";
 import { getCalendar, getColors, getSchedule } from "@/lib/config";
 import { env } from "@/lib/env";
 import { getOAuthRow, googleStatus } from "@/lib/google";
+import { listPasskeys } from "@/lib/passkeys";
 import { entryOf, exitOf } from "@/lib/schedule";
 import { requireUser } from "@/lib/session";
 import { WEEKDAYS_SHORT } from "@/lib/time";
@@ -70,6 +72,15 @@ export default async function SettingsPage() {
               L&apos;API è spenta: imposta <code>API_TOKEN</code> nelle variabili d&apos;ambiente e riavvia.
             </p>
           )}
+        </div>
+      </section>
+
+      <section id="passkey">
+        <h2 className="section-title">Passkey</h2>
+        <div className="card p-4">
+          <PasskeyManager
+            passkeys={listPasskeys().map((p) => ({ id: p.id, name: p.name, createdAt: p.createdAt, lastUsedAt: p.lastUsedAt, backedUp: p.backedUp }))}
+          />
         </div>
       </section>
 

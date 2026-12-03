@@ -4,8 +4,8 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 /**
- * SQLite holds only what Google Calendar can't: the OAuth tokens, the app's
- * configuration and the inbox. School data itself lives in the calendar.
+ * SQLite holds only what Google Calendar can't: the OAuth tokens, passkeys,
+ * the app's configuration and the inbox. School data itself lives in the calendar.
  * Node's built-in `node:sqlite` keeps the image free of native modules, which
  * matters for the arm64 build.
  */
@@ -24,6 +24,18 @@ CREATE TABLE IF NOT EXISTS oauth (
   expiry        INTEGER,
   invalid       INTEGER NOT NULL DEFAULT 0,
   updated_at    TEXT NOT NULL
+);
+-- WebAuthn credentials of the owner: another way in, next to Google sign-in.
+CREATE TABLE IF NOT EXISTS passkeys (
+  id           TEXT PRIMARY KEY,
+  public_key   BLOB NOT NULL,
+  counter      INTEGER NOT NULL DEFAULT 0,
+  transports   TEXT,
+  name         TEXT NOT NULL,
+  device_type  TEXT,
+  backed_up    INTEGER NOT NULL DEFAULT 0,
+  created_at   TEXT NOT NULL,
+  last_used_at TEXT
 );
 CREATE TABLE IF NOT EXISTS inbox (
   id          TEXT PRIMARY KEY,

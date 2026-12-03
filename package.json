@@ -13,6 +13,8 @@
   },
   "dependencies": {
     "@googleapis/calendar": "^20.2.0",
+    "@simplewebauthn/browser": "^14.0.0",
+    "@simplewebauthn/server": "^14.1.0",
     "lucide-react": "^1.86.0",
     "next": "16.5.0",
     "react": "19.3.1",

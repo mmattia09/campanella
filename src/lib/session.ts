@@ -14,12 +14,16 @@ function sign(payload: string): string {
   return createHmac("sha256", env.authSecret).update(payload).digest("base64url");
 }
 
-export function createSessionValue(user: SessionUser): string {
-  const payload = Buffer.from(JSON.stringify({ ...user, exp: Date.now() + MAX_AGE * 1000 })).toString("base64url");
+/**
+ * HMAC-signed, expiring value for a cookie. `purpose` keeps one kind of
+ * cookie (e.g. a WebAuthn challenge) from being replayed as another.
+ */
+export function sealValue(purpose: string, data: Record<string, unknown>, ttlSeconds: number): string {
+  const payload = Buffer.from(JSON.stringify({ ...data, purpose, exp: Date.now() + ttlSeconds * 1000 })).toString("base64url");
   return `${payload}.${sign(payload)}`;
 }
 
-export function readSessionValue(value: string | undefined): SessionUser | null {
+export function unsealValue<T>(purpose: string, value: string | undefined): T | null {
   if (!value) return null;
   const [payload, sig] = value.split(".");
   if (!payload || !sig) return null;
@@ -27,15 +31,25 @@ export function readSessionValue(value: string | undefined): SessionUser | null 
   const given = Buffer.from(sig);
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
   try {
-    const data = JSON.parse(Buffer.from(payload, "base64url").toString()) as SessionUser & { exp: number };
-    if (data.exp < Date.now()) return null;
-    // Only the account that owns this instance.
-    const owner = kvGet<string>("owner");
-    if (!owner || owner.toLowerCase() !== data.email.toLowerCase()) return null;
-    return { email: data.email, name: data.name };
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString()) as T & { exp: number; purpose?: string };
+    if (data.exp < Date.now() || data.purpose !== purpose) return null;
+    return data;
   } catch {
     return null;
   }
+}
+
+export function createSessionValue(user: SessionUser): string {
+  return sealValue("session", { email: user.email, name: user.name }, MAX_AGE);
+}
+
+export function readSessionValue(value: string | undefined): SessionUser | null {
+  const data = unsealValue<SessionUser>("session", value);
+  if (!data) return null;
+  // Only the account that owns this instance.
+  const owner = kvGet<string>("owner");
+  if (!owner || owner.toLowerCase() !== data.email.toLowerCase()) return null;
+  return { email: data.email, name: data.name };
 }
 
 export const sessionCookieOptions = {
