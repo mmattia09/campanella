@@ -1,0 +1,18 @@
+# Example deployment. Copy .env.example to .env and fill it in first.
+services:
+  campanella:
+    image: ghcr.io/mmattia09/campanella:latest
+    container_name: campanella
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_PATH: /data/campanella.db
+      TZ: Europe/Rome
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    volumes:
+      # OAuth tokens, settings and the inbox. School data lives in Google Calendar.
+      - campanella-data:/data
+
+volumes:
+  campanella-data:
