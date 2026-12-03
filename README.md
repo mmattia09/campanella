@@ -29,6 +29,9 @@ an iPhone as a PWA.
 - **One school calendar** — sign in with Google and pick the calendar you use for
   school; Campanella never touches the others. Tokens refresh on their own; when
   Google revokes them the app says so and offers a one-tap reconnect.
+- **Passkeys** — after the first Google sign-in, add a passkey in *Impostazioni* and
+  sign in with Face ID, Touch ID or a security key, no Google round trip. Google
+  stays connected in the background for the calendar itself.
 - **Timetable by weekday** — entry, exit and the time slots of each *ora*, set per
   day because Monday's periods need not match Friday's. **Proponi dal calendario**
   reads the last four weeks of lessons and proposes the slots (double lessons are
@@ -72,7 +75,7 @@ What goes where:
 | ------------------------------------------------- | -------------------------------------- |
 | Lessons, tests, events, homework, sessions        | Google Calendar events                 |
 | Outcome, estimated hours, task ids, allocations   | The event description, Campanella block |
-| OAuth tokens, chosen calendar, timetable, colours | SQLite (`DATABASE_PATH`)               |
+| OAuth tokens, passkeys, calendar, timetable, colours | SQLite (`DATABASE_PATH`)            |
 | Inbox items not yet organised                     | SQLite                                 |
 
 The block looks like this, appended after your own text:
@@ -172,9 +175,22 @@ Tunnel) and set `BASE_URL` to the public `https://` address — it is used for t
 OAuth redirect, for the links the API returns and to decide whether cookies are
 `Secure`. iOS only offers *Add to Home Screen* as a standalone app over HTTPS.
 
+### Passkeys
+
+Passkeys are bound to the hostname of `BASE_URL` and only work over HTTPS (or on
+`localhost` during development): register them on the address you actually use,
+since a passkey made on one hostname is not offered on another. Sign in with
+Google once, then **Impostazioni → Passkey → Aggiungi una passkey**; the login
+page shows **Accedi con passkey** as soon as one exists. Passkeys are
+discoverable, so no email is typed, and user verification (Face ID, Touch ID,
+PIN) is required. Only the owner can register them. Removing one in the app
+revokes it on the server; delete it from the device's keychain too. The Google
+connection is independent: if it expires, a passkey still signs you in and the
+app shows the *Ricollega* banner.
+
 ### Backups
 
-Back up the `/data` volume: it holds the OAuth tokens, settings and inbox. Your
+Back up the `/data` volume: it holds the OAuth tokens, passkeys, settings and inbox. Your
 school data is in Google Calendar and needs nothing from Campanella to survive.
 
 ## Usage
@@ -247,6 +263,10 @@ Where the brief left room, the simplest option won:
   an HMAC-signed session cookie is less code than adapting Auth.js to persist and
   refresh tokens in SQLite, and has no beta dependency. The first account to sign
   in becomes the owner.
+- **Passkeys via [SimpleWebAuthn](https://simplewebauthn.dev)**, as a second way into
+  the same owner account rather than a separate one. Challenges travel in a
+  short-lived, HMAC-signed, `SameSite=Strict` cookie and are consumed on first
+  use, so there is no extra table for them. No attestation is requested.
 - **`node:sqlite` instead of better-sqlite3/Drizzle.** Three small tables don't
   need an ORM, and Node's built-in driver means no native module — so the Docker
   build runs once natively and the same output ships for amd64 and arm64.
