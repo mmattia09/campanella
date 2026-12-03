@@ -1,0 +1,371 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { z } from "zod";
+import { getColors, getSchedule, setCalendar, setColors, setSchedule } from "@/lib/config";
+import { GOOGLE_COLORS } from "@/lib/colors";
+import { eventsOnDay, listCalendars, listEvents, createEvent, deleteEvent, patchEvent, updateMeta, fetchEvent } from "@/lib/events";
+import { isHomeworkBlock, type CalEvent } from "@/lib/event-model";
+import { deleteTokens } from "@/lib/google";
+import { deleteInboxItem as dbDeleteInbox, inboxById, inboxByToken, markOrganized, updateInboxFields } from "@/lib/inbox";
+import { toFailure, type Failure } from "@/lib/load";
+import { dayOf, inferSchedule, periodsRange, ScheduleSchema, validateDay, type Schedule } from "@/lib/schedule";
+import { getUser } from "@/lib/session";
+import { addSession, createTask, deleteTask, loadTask, removeSession, setSessionDone, updateTask } from "@/lib/tasks";
+import { addDays, isDateStr, isTimeStr, todayRome, toMinutes, weekdayOf } from "@/lib/time";
+
+export type ActionResult<T = null> = { ok: true; data: T } | Failure;
+
+/**
+ * Every action is authorised either by the signed-in session or, for the
+ * organise page opened from a Shortcut, by that inbox item's secret token —
+ * which only grants access to that one item and its task.
+ */
+async function authorize(token?: string | null): Promise<{ inboxId?: string; taskId?: string | null }> {
+  if (token) {
+    const item = inboxByToken(token);
+    if (!item) throw new Error("Link di organizzazione non valido o già usato.");
+    return { inboxId: item.id, taskId: item.task_id };
+  }
+  if (!(await getUser())) throw new Error("Sessione scaduta: accedi di nuovo.");
+  return {};
+}
+
+async function run<T>(fn: () => Promise<T>, opts: { refresh?: boolean } = { refresh: true }): Promise<ActionResult<T>> {
+  try {
+    const data = await fn();
+    if (opts.refresh !== false) refresh();
+    return { ok: true, data };
+  } catch (e) {
+    return toFailure(e);
+  }
+}
+
+function requireTaskAccess(auth: { inboxId?: string; taskId?: string | null }, taskId: string) {
+  if (auth.inboxId && auth.taskId !== taskId) throw new Error("Questo link non dà accesso a questo compito.");
+}
+
+/* ------------------------------------------------------------------ slots */
+
+const SlotSchema = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("ore"), date: z.string(), from: z.number().int().min(1), to: z.number().int().min(1) }),
+  z.object({ mode: z.literal("orario"), date: z.string(), start: z.string(), end: z.string() }),
+  z.object({ mode: z.literal("giornata"), date: z.string() }),
+]);
+export type SlotInput = z.infer<typeof SlotSchema>;
+
+function resolveSlot(slot: SlotInput): { date: string; start?: string; end?: string; periods?: number[] } {
+  if (!isDateStr(slot.date)) throw new Error("Data non valida.");
+  if (slot.mode === "giornata") return { date: slot.date };
+  if (slot.mode === "orario") {
+    if (!isTimeStr(slot.start) || !isTimeStr(slot.end) || toMinutes(slot.end) <= toMinutes(slot.start)) {
+      throw new Error("Orario non valido: la fine deve venire dopo l'inizio.");
+    }
+    return { date: slot.date, start: slot.start, end: slot.end };
+  }
+  const day = dayOf(getSchedule(), weekdayOf(slot.date));
+  const range = periodsRange(day, Math.min(slot.from, slot.to), Math.max(slot.from, slot.to));
+  if (!range) throw new Error("Quelle ore non esistono nell'orario di quel giorno.");
+  const periods = [];
+  for (let p = Math.min(slot.from, slot.to); p <= Math.max(slot.from, slot.to); p++) periods.push(p);
+  return { date: slot.date, ...range, periods };
+}
+
+/* ------------------------------------------------------------- quick add */
+
+const QuickAddSchema = z.object({
+  kind: z.enum(["verifica", "evento"]),
+  title: z.string().trim().min(1, "Scrivi un titolo.").max(200),
+  subject: z.string().trim().max(80).optional(),
+  notes: z.string().max(4000).optional(),
+  slot: SlotSchema,
+});
+
+export async function quickAdd(input: z.infer<typeof QuickAddSchema>): Promise<ActionResult<{ id: string; past: boolean }>> {
+  return run(async () => {
+    await authorize();
+    const data = QuickAddSchema.parse(input);
+    const slot = resolveSlot(data.slot);
+    const colors = getColors();
+    const title =
+      data.kind === "verifica" && data.subject && !data.title.toLowerCase().includes(data.subject.toLowerCase())
+        ? `${data.title} – ${data.subject}`
+        : data.title;
+    const ev = await createEvent({
+      title,
+      date: slot.date,
+      start: slot.start,
+      end: slot.end,
+      colorId: data.kind === "verifica" ? colors.verifica : colors.evento,
+      text: data.notes?.trim() ?? "",
+      meta: { v: 1, kind: data.kind, subject: data.subject || undefined, periods: slot.periods },
+    });
+    return { id: ev.id, past: new Date(ev.endISO).getTime() <= Date.now() };
+  });
+}
+
+/* --------------------------------------------------------------- outcome */
+
+export async function setOutcome(
+  eventId: string,
+  status: "si" | "no" | "spostato",
+  moveTo?: SlotInput,
+): Promise<ActionResult> {
+  return run(async () => {
+    await authorize();
+    const at = new Date().toISOString();
+    if (status !== "spostato") {
+      await updateMeta(eventId, (m, ev) => ({ ...m, kind: m.kind ?? (ev.kind === "verifica" ? "verifica" : "evento"), outcome: { status, at } }));
+      return null;
+    }
+    if (!moveTo) throw new Error("Indica dove è stato spostato.");
+    const slot = resolveSlot(moveTo);
+    const ev = await fetchEvent(eventId);
+    await patchEvent(eventId, { date: slot.date, start: slot.start, end: slot.end }, (m) => ({
+      ...m,
+      kind: m.kind ?? (ev.kind === "verifica" ? "verifica" : "evento"),
+      periods: slot.periods,
+      // A moved event is pending again: the outcome is asked once the new date passes.
+      outcome: undefined,
+      moves: [...(m.moves ?? []), { from: ev.allDay ? ev.date : ev.startISO, to: slot.start ? `${slot.date}T${slot.start}` : slot.date, at }],
+    }));
+    return null;
+  });
+}
+
+export async function clearOutcome(eventId: string): Promise<ActionResult> {
+  return run(async () => {
+    await authorize();
+    await updateMeta(eventId, (m) => ({ ...m, outcome: undefined }));
+    return null;
+  });
+}
+
+export async function removeEvent(eventId: string): Promise<ActionResult> {
+  return run(async () => {
+    await authorize();
+    const ev = await fetchEvent(eventId);
+    if (!ev.meta?.kind) throw new Error("Puoi cancellare da qui solo gli eventi creati con Campanella.");
+    await deleteEvent(eventId);
+    return null;
+  });
+}
+
+/* ----------------------------------------------------------------- tasks */
+
+const TaskFieldsSchema = z.object({
+  title: z.string().trim().min(1, "Scrivi un titolo.").max(200),
+  subject: z.string().trim().max(80).optional(),
+  due: z.string().optional(),
+  hours: z.number().min(0).max(100),
+  notes: z.string().max(4000).optional(),
+});
+export type TaskFields = z.infer<typeof TaskFieldsSchema>;
+
+function cleanFields(f: TaskFields) {
+  const d = TaskFieldsSchema.parse(f);
+  if (d.due && !isDateStr(d.due)) throw new Error("Scadenza non valida.");
+  return { ...d, due: d.due || undefined, subject: d.subject || undefined, notes: d.notes?.trim() || undefined };
+}
+
+export async function newTask(fields: TaskFields, anchorEventId?: string): Promise<ActionResult<{ eventId: string; taskId: string }>> {
+  return run(async () => {
+    await authorize();
+    const f = cleanFields(fields);
+    const { eventId, task } = await createTask(f, anchorEventId);
+    return { eventId, taskId: task.id };
+  });
+}
+
+export async function editTask(eventId: string, taskId: string, fields: TaskFields, token?: string): Promise<ActionResult> {
+  return run(async () => {
+    const auth = await authorize(token);
+    requireTaskAccess(auth, taskId);
+    const f = cleanFields(fields);
+    await updateTask(eventId, taskId, { title: f.title, subject: f.subject, due: f.due, hours: f.hours, notes: f.notes });
+    return null;
+  });
+}
+
+export async function toggleTaskDone(eventId: string, taskId: string, done: boolean, token?: string): Promise<ActionResult> {
+  return run(async () => {
+    const auth = await authorize(token);
+    requireTaskAccess(auth, taskId);
+    await updateTask(eventId, taskId, { done });
+    return null;
+  });
+}
+
+export async function removeTask(taskId: string): Promise<ActionResult> {
+  return run(async () => {
+    await authorize();
+    const task = await loadTask(taskId);
+    if (!task) throw new Error("Compito non trovato.");
+    await deleteTask(task);
+    return null;
+  });
+}
+
+const SessionSchema = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("new"), date: z.string(), start: z.string(), hours: z.number().positive().max(12) }),
+  z.object({ mode: z.literal("block"), eventId: z.string().min(1), hours: z.number().positive().max(12) }),
+]);
+
+export async function planSession(
+  task: { id: string; title: string; subject?: string },
+  target: z.infer<typeof SessionSchema>,
+  token?: string,
+): Promise<ActionResult> {
+  return run(async () => {
+    const auth = await authorize(token);
+    requireTaskAccess(auth, task.id);
+    const t = SessionSchema.parse(target);
+    if (t.mode === "new" && (!isDateStr(t.date) || !isTimeStr(t.start))) throw new Error("Giorno o ora non validi.");
+    await addSession(task, t);
+    return null;
+  });
+}
+
+export async function toggleSession(eventId: string, taskId: string, done: boolean, token?: string): Promise<ActionResult> {
+  return run(async () => {
+    const auth = await authorize(token);
+    requireTaskAccess(auth, taskId);
+    await setSessionDone(eventId, taskId, done);
+    return null;
+  });
+}
+
+export async function unplanSession(eventId: string, taskId: string, token?: string): Promise<ActionResult> {
+  return run(async () => {
+    const auth = await authorize(token);
+    requireTaskAccess(auth, taskId);
+    await removeSession(eventId, taskId);
+    return null;
+  });
+}
+
+export type DayEvent = Pick<CalEvent, "id" | "title" | "start" | "end" | "allDay" | "kind" | "colorId"> & { block: boolean };
+
+/** Events of one day, for the pickers (attach a task, pick a homework block). */
+export async function dayEvents(date: string, token?: string): Promise<ActionResult<DayEvent[]>> {
+  return run(
+    async () => {
+      await authorize(token);
+      if (!isDateStr(date)) throw new Error("Data non valida.");
+      const events = eventsOnDay(await listEvents(date, addDays(date, 1)), date);
+      return events.map((e) => ({
+        id: e.id,
+        title: e.title,
+        start: e.start,
+        end: e.end,
+        allDay: e.allDay,
+        kind: e.kind,
+        colorId: e.colorId,
+        block: isHomeworkBlock(e),
+      }));
+    },
+    { refresh: false },
+  );
+}
+
+/* ----------------------------------------------------------------- inbox */
+
+export async function organizeInbox(
+  ref: { id?: string; token?: string },
+  fields: TaskFields,
+  anchorEventId?: string,
+): Promise<ActionResult<{ eventId: string; taskId: string }>> {
+  return run(async () => {
+    const item = ref.token ? inboxByToken(ref.token) : ref.id ? inboxById(ref.id) : null;
+    if (!item) throw new Error("Elemento dell'inbox non trovato.");
+    if (!ref.token) await authorize();
+    if (item.organized_at && item.event_id && item.task_id) return { eventId: item.event_id, taskId: item.task_id };
+    const f = cleanFields(fields);
+    updateInboxFields(item.id, { title: f.title, subject: f.subject ?? null, due: f.due ?? null, notes: f.notes ?? null, hours: f.hours });
+    const { eventId, task } = await createTask(f, anchorEventId);
+    markOrganized(item.id, eventId, task.id);
+    return { eventId, taskId: task.id };
+  });
+}
+
+export async function saveInboxDraft(token: string, fields: TaskFields): Promise<ActionResult> {
+  return run(async () => {
+    const item = inboxByToken(token);
+    if (!item) throw new Error("Link non valido.");
+    const f = cleanFields(fields);
+    updateInboxFields(item.id, { title: f.title, subject: f.subject ?? null, due: f.due ?? null, notes: f.notes ?? null, hours: f.hours });
+    return null;
+  });
+}
+
+export async function deleteInboxItem(id: string): Promise<ActionResult> {
+  return run(async () => {
+    await authorize();
+    dbDeleteInbox(id);
+    return null;
+  });
+}
+
+/* -------------------------------------------------------------- settings */
+
+export async function chooseCalendar(id: string): Promise<ActionResult> {
+  return run(async () => {
+    await authorize();
+    const cal = (await listCalendars()).find((c) => c.id === id);
+    if (!cal) throw new Error("Calendario non trovato o senza permessi di scrittura.");
+    setCalendar({ id: cal.id, name: cal.name, color: cal.color });
+    return null;
+  });
+}
+
+export async function saveSchedule(schedule: Schedule): Promise<ActionResult> {
+  return run(async () => {
+    await authorize();
+    const parsed = ScheduleSchema.parse(schedule);
+    const errors = parsed.flatMap((d, i) => (d.enabled ? validateDay(d).map((e) => `${["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"][i]}: ${e}`) : []));
+    if (errors.length) throw new Error(errors.join(" "));
+    setSchedule(parsed);
+    return null;
+  });
+}
+
+/** Read the last four weeks of lessons and propose a timetable. */
+export async function proposeSchedule(): Promise<ActionResult<Schedule>> {
+  return run(
+    async () => {
+      await authorize();
+      const today = todayRome();
+      const events = await listEvents(addDays(today, -28), addDays(today, 7));
+      const samples = events
+        .filter((e) => !e.allDay && !e.meta?.kind && (e.kind === "lezione" || e.kind === "altro"))
+        .filter((e) => e.startMin >= 7 * 60 && e.endMin <= 16 * 60 && e.endMin - e.startMin <= 180)
+        .map((e) => ({ weekday: weekdayOf(e.date), start: e.startMin, end: e.endMin }));
+      if (samples.length === 0) throw new Error("Non ho trovato lezioni nel calendario delle ultime quattro settimane.");
+      return inferSchedule(samples, getSchedule());
+    },
+    { refresh: false },
+  );
+}
+
+export async function saveColors(colors: Record<string, string>): Promise<ActionResult> {
+  return run(async () => {
+    await authorize();
+    const valid = (v: string | undefined) => (v && GOOGLE_COLORS[v] ? v : undefined);
+    const cur = getColors();
+    setColors({
+      verifica: valid(colors.verifica) ?? cur.verifica,
+      evento: valid(colors.evento) ?? cur.evento,
+      sessione: valid(colors.sessione) ?? cur.sessione,
+      compito: valid(colors.compito) ?? cur.compito,
+    });
+    return null;
+  });
+}
+
+export async function disconnectGoogle(): Promise<ActionResult> {
+  return run(async () => {
+    await authorize();
+    deleteTokens();
+    return null;
+  });
+}

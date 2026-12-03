@@ -155,3 +155,16 @@ export function collectTasks(events: CalEvent[], now: Date = new Date()): TaskPr
     };
   });
 }
+
+/** Subject names seen in the calendar: lesson titles and stored subjects. */
+export function subjectsFrom(events: CalEvent[]): string[] {
+  const seen = new Map<string, string>();
+  for (const e of events) {
+    const names = [e.meta?.subject, ...(e.meta?.tasks ?? []).map((t) => t.subject), e.kind === "lezione" ? e.title : undefined];
+    for (const n of names) {
+      const v = n?.trim();
+      if (v && v.length <= 40 && !seen.has(v.toLowerCase())) seen.set(v.toLowerCase(), v);
+    }
+  }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b, "it"));
+}

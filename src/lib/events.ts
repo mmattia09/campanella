@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import type { calendar_v3 } from "@googleapis/calendar";
 import { getCalendar, getColors } from "./config";
-import { GoogleError, withGoogle } from "./google";
+import { GoogleError, SetupError, withGoogle } from "./google";
 import { parseDescription, updateDescription, userTextPlain, buildDescription, type Meta } from "./meta";
 import { addDays, APP_TZ, diffDays, fromRome, localDateTime, toRome, type DateStr, type TimeStr } from "./time";
 import { classify, type CalEvent } from "./event-model";
@@ -11,7 +11,7 @@ export type { CalEvent } from "./event-model";
 
 function calendarId(): string {
   const c = getCalendar();
-  if (!c) throw new GoogleError("Nessun calendario scelto: vai in Impostazioni e scegli il calendario della scuola.");
+  if (!c) throw new SetupError("Scegli prima il calendario della scuola.");
   return c.id;
 }
 
@@ -97,7 +97,8 @@ export function eventsOnDay(events: CalEvent[], day: DateStr): CalEvent[] {
   return events.filter((e) => e.date <= day && e.endDate >= day);
 }
 
-export const getEvent = cache(async (eventId: string): Promise<CalEvent> => {
+/** Uncached read, for mutations that must see the latest state. */
+export async function fetchEvent(eventId: string): Promise<CalEvent> {
   const id = calendarId();
   return withGoogle(async (api) => {
     const res = await api.events.get({ calendarId: id, eventId, timeZone: APP_TZ });
@@ -105,7 +106,9 @@ export const getEvent = cache(async (eventId: string): Promise<CalEvent> => {
     if (!n) throw new GoogleError("Questo evento è stato cancellato.");
     return n;
   });
-});
+}
+
+export const getEvent = cache(fetchEvent);
 
 export type NewEvent = {
   title: string;

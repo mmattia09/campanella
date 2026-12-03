@@ -19,6 +19,14 @@ export class ReconnectError extends Error {
   }
 }
 
+/** The app isn't configured yet (no school calendar chosen). */
+export class SetupError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SetupError";
+  }
+}
+
 /** Google answered with an error or didn't answer at all. */
 export class GoogleError extends Error {
   constructor(message: string) {
@@ -34,6 +42,7 @@ type OAuthRow = {
   access_token: string | null;
   expiry: number | null;
   invalid: number;
+  updated_at: string;
 };
 
 export function oauthClient() {

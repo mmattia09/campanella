@@ -1,6 +1,6 @@
 import "server-only";
 import { mkdirSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 /**
@@ -48,9 +48,9 @@ declare global {
 
 export function db(): DatabaseSync {
   if (!globalThis.__campanellaDb) {
-    const path = resolve(process.env.DATABASE_PATH || "./data/campanella.db");
-    mkdirSync(dirname(path), { recursive: true });
-    const conn = new DatabaseSync(path);
+    const path = process.env.DATABASE_PATH || "./data/campanella.db";
+    mkdirSync(/* turbopackIgnore: true */ dirname(path), { recursive: true });
+    const conn = new DatabaseSync(/* turbopackIgnore: true */ path);
     conn.exec("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;");
     conn.exec(SCHEMA);
     // Organised inbox items older than 30 days have done their job.

@@ -1,0 +1,225 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Check, Copy, Plus, Sparkles, Trash2 } from "lucide-react";
+import { chooseCalendar, disconnectGoogle, proposeSchedule, saveColors, saveSchedule } from "@/app/actions";
+import { GOOGLE_COLORS, ROLE_LABELS, type ColorRoles } from "@/lib/colors";
+import { validateDay, type Schedule } from "@/lib/schedule";
+import { fromMinutes, toMinutes, WEEKDAYS } from "@/lib/time";
+import { useAction } from "./use-action";
+import { ErrorNote, Spinner } from "./ui";
+
+export function CalendarList({ calendars, current }: { calendars: { id: string; name: string; color: string | null; primary: boolean }[]; current?: string }) {
+  const router = useRouter();
+  const { pending, error, reconnect, exec } = useAction();
+  const [picked, setPicked] = useState<string | null>(null);
+  return (
+    <div className="space-y-3">
+      <div className="card divide-y divide-border">
+        {calendars.map((c) => (
+          <button
+            key={c.id}
+            disabled={pending}
+            onClick={() => {
+              setPicked(c.id);
+              exec(() => chooseCalendar(c.id), () => router.push("/impostazioni/orario?primo=1"));
+            }}
+            className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-surface-2"
+          >
+            <span className="size-3.5 shrink-0 rounded-full" style={{ background: c.color ?? "#999" }} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{c.name}</span>
+              {c.primary && <span className="text-[13px] text-muted">calendario principale</span>}
+            </span>
+            {pending && picked === c.id ? <Spinner /> : current === c.id ? <Check className="size-5 text-accent" /> : null}
+          </button>
+        ))}
+      </div>
+      <ErrorNote error={error} reconnect={reconnect} />
+    </div>
+  );
+}
+
+export function ScheduleEditor({ initial, first }: { initial: Schedule; first?: boolean }) {
+  const router = useRouter();
+  const { pending, error, reconnect, exec } = useAction();
+  const proposal = useAction();
+  const [s, setS] = useState<Schedule>(initial);
+  const [saved, setSaved] = useState(false);
+
+  const update = (i: number, fn: (d: Schedule[number]) => Schedule[number]) => {
+    setSaved(false);
+    setS((cur) => cur.map((d, k) => (k === i ? fn(d) : d)));
+  };
+
+  function addPeriod(i: number) {
+    update(i, (d) => {
+      const last = d.periods.at(-1);
+      const start = last ? last.end : "08:00";
+      return { ...d, periods: [...d.periods, { start, end: fromMinutes(toMinutes(start) + 60) }] };
+    });
+  }
+
+  function copyToWeekdays(i: number) {
+    setSaved(false);
+    setS((cur) => cur.map((d, k) => (k < 5 && k !== i ? { ...cur[i], periods: cur[i].periods.map((p) => ({ ...p })) } : d)));
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="card space-y-2 p-4">
+        <p className="text-sm text-muted">Posso proporre l&apos;orario leggendo le lezioni delle ultime quattro settimane dal calendario. Potrai sempre correggerlo.</p>
+        <button
+          className="btn-secondary w-full"
+          disabled={proposal.pending}
+          onClick={() => proposal.exec(() => proposeSchedule(), (p) => { setS(p); setSaved(false); })}
+        >
+          {proposal.pending ? <Spinner /> : <Sparkles className="size-4" />} Proponi dal calendario
+        </button>
+        <ErrorNote error={proposal.error} reconnect={proposal.reconnect} />
+      </div>
+
+      {s.map((d, i) => {
+        const errors = d.enabled ? validateDay(d) : [];
+        return (
+          <section key={i} className="card p-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-semibold capitalize">{WEEKDAYS[i]}</h3>
+              <label className="flex items-center gap-2 text-sm text-muted">
+                Scuola
+                <input type="checkbox" className="size-5 accent-[var(--accent)]" checked={d.enabled} onChange={(e) => update(i, (x) => ({ ...x, enabled: e.target.checked }))} />
+              </label>
+            </div>
+            {d.enabled && (
+              <div className="mt-3 space-y-2">
+                <div className="grid grid-cols-2 gap-2">
+                  <label>
+                    <span className="label">Ingresso</span>
+                    <input type="time" className="input py-2" value={d.entry ?? d.periods[0]?.start ?? ""} onChange={(e) => update(i, (x) => ({ ...x, entry: e.target.value || undefined }))} />
+                  </label>
+                  <label>
+                    <span className="label">Uscita</span>
+                    <input type="time" className="input py-2" value={d.exit ?? d.periods.at(-1)?.end ?? ""} onChange={(e) => update(i, (x) => ({ ...x, exit: e.target.value || undefined }))} />
+                  </label>
+                </div>
+                {d.periods.map((p, k) => (
+                  <div key={k} className="flex items-center gap-2">
+                    <span className="w-8 shrink-0 text-sm font-bold">{k + 1}ª</span>
+                    <input type="time" className="input py-2" value={p.start} aria-label={`Inizio ${k + 1}ª ora`} onChange={(e) => update(i, (x) => ({ ...x, periods: x.periods.map((q, j) => (j === k ? { ...q, start: e.target.value } : q)) }))} />
+                    <span className="text-muted">–</span>
+                    <input type="time" className="input py-2" value={p.end} aria-label={`Fine ${k + 1}ª ora`} onChange={(e) => update(i, (x) => ({ ...x, periods: x.periods.map((q, j) => (j === k ? { ...q, end: e.target.value } : q)) }))} />
+                    <button aria-label="Togli ora" className="p-1.5 text-muted" onClick={() => update(i, (x) => ({ ...x, periods: x.periods.filter((_, j) => j !== k) }))}>
+                      <Trash2 className="size-4" />
+                    </button>
+                  </div>
+                ))}
+                {errors.map((e) => (
+                  <p key={e} className="text-sm text-danger">
+                    {e}
+                  </p>
+                ))}
+                <div className="flex gap-2 pt-1">
+                  <button className="btn-secondary flex-1 py-2 text-sm" onClick={() => addPeriod(i)} disabled={d.periods.length >= 15}>
+                    <Plus className="size-4" /> Ora
+                  </button>
+                  {i < 5 && (
+                    <button className="btn-ghost flex-1 py-2 text-sm" onClick={() => copyToWeekdays(i)}>
+                      <Copy className="size-4" /> Copia su lun–ven
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+          </section>
+        );
+      })}
+
+      <ErrorNote error={error} reconnect={reconnect} />
+      <div className="pb-safe sticky bottom-24 z-20">
+        <button
+          className="btn-primary w-full py-3.5 text-base shadow-lg"
+          disabled={pending}
+          onClick={() =>
+            exec(() => saveSchedule(s), () => {
+              setSaved(true);
+              if (first) router.push("/");
+            })
+          }
+        >
+          {pending ? <Spinner /> : saved ? <Check className="size-4" /> : null} {saved ? "Salvato" : first ? "Salva e inizia" : "Salva orario"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function ColorSettings({ initial }: { initial: ColorRoles }) {
+  const { pending, error, exec } = useAction();
+  const [c, setC] = useState(initial);
+  return (
+    <div className="space-y-4">
+      {(Object.keys(ROLE_LABELS) as (keyof ColorRoles)[]).map((role) => (
+        <div key={role}>
+          <span className="label">{ROLE_LABELS[role]}</span>
+          <div className="flex flex-wrap gap-2">
+            {Object.entries(GOOGLE_COLORS).map(([id, { name, hex }]) => (
+              <button
+                key={id}
+                aria-label={name}
+                title={name}
+                disabled={pending}
+                onClick={() => {
+                  const next = { ...c, [role]: id };
+                  setC(next);
+                  exec(() => saveColors(next));
+                }}
+                className={`flex size-8 items-center justify-center rounded-full ${c[role] === id ? "ring-2 ring-text ring-offset-2 ring-offset-surface" : ""}`}
+                style={{ background: hex }}
+              >
+                {c[role] === id && <Check className="size-4 text-white" strokeWidth={3} />}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+      <p className="text-xs text-muted">Vale per i nuovi eventi creati da Campanella.</p>
+      <ErrorNote error={error} />
+    </div>
+  );
+}
+
+export function CopyField({ value }: { value: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      className="flex w-full items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-left font-mono text-[13px]"
+      onClick={() => {
+        navigator.clipboard?.writeText(value).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        });
+      }}
+    >
+      <span className="min-w-0 flex-1 truncate">{value}</span>
+      {copied ? <Check className="size-4 text-ok" /> : <Copy className="size-4 text-muted" />}
+    </button>
+  );
+}
+
+export function DisconnectButton() {
+  const router = useRouter();
+  const { pending, error, exec } = useAction();
+  return (
+    <>
+      <button
+        className="btn-danger w-full"
+        disabled={pending}
+        onClick={() => confirm("Scollegare Google? Campanella smetterà di leggere e scrivere il calendario finché non lo ricolleghi.") && exec(() => disconnectGoogle(), () => router.refresh())}
+      >
+        {pending && <Spinner />} Scollega Google
+      </button>
+      <ErrorNote error={error} />
+    </>
+  );
+}
