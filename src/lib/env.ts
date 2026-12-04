@@ -22,6 +22,10 @@ export const env = {
   get baseUrl() {
     return required("BASE_URL").replace(/\/+$/, "");
   },
+  /** Both halves of the OAuth client are set (sign-in can't work otherwise). */
+  get googleConfigured() {
+    return !!process.env.GOOGLE_CLIENT_ID && !!process.env.GOOGLE_CLIENT_SECRET;
+  },
   get apiToken() {
     return process.env.API_TOKEN || null;
   },

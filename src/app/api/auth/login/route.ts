@@ -6,6 +6,7 @@ import { randomToken } from "@/lib/session";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  if (!env.googleConfigured) return NextResponse.redirect(new URL("/login?errore=config", env.baseUrl));
   const state = randomToken(16);
   const url = oauthClient().generateAuthUrl({
     access_type: "offline",
