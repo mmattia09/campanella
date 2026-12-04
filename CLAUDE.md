@@ -64,5 +64,9 @@ pnpm check        # all of the above, run before every push
   and cover it in `src/lib/__tests__`.
 - No native npm modules: the Docker build runs on the build platform and ships
   to amd64 and arm64 (sharp is excluded from tracing in `next.config.ts`).
+- Keep the image small: the runtime stage is bare Alpine + libstdc++ + a stripped
+  `node` binary. App icons are static PNGs (`public/icons/`, `src/app/apple-icon.png`)
+  rather than `next/og` routes, which would pull ~3 MB of renderer into the image;
+  don't add `next/font` or `next/image` without revisiting the tracing excludes.
 - Small commits; run `pnpm check` before pushing. `main` builds and pushes
   `ghcr.io/mmattia09/campanella:{latest,sha-…}` for amd64+arm64.

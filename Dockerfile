@@ -5,8 +5,10 @@
 # sharp is excluded), so one build serves both amd64 and arm64. Only the small
 # runtime stage is assembled per target platform.
 ARG NODE_VERSION=24
+# Must match the Alpine release node:${NODE_VERSION}-alpine is built on (musl/libstdc++ ABI).
+ARG ALPINE_VERSION=3.24
 
-FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-alpine AS base
+FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-alpine${ALPINE_VERSION} AS base
 ENV PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH \
     NEXT_TELEMETRY_DISABLED=1
@@ -24,7 +26,14 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN pnpm build
 
-FROM node:${NODE_VERSION}-alpine AS runner
+# Just the Node binary for the target platform, without debug symbols
+# (~13 MB less). npm, yarn and corepack from the official image stay behind.
+FROM node:${NODE_VERSION}-alpine${ALPINE_VERSION} AS node
+RUN apk add --no-cache binutils && strip /usr/local/bin/node
+
+# Runtime: bare Alpine + the C++ runtime Node links against + node + the app.
+# No tzdata: Node's bundled ICU resolves Europe/Rome on its own.
+FROM alpine:${ALPINE_VERSION} AS runner
 ARG APP_VERSION=dev
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
@@ -33,11 +42,12 @@ ENV NODE_ENV=production \
     TZ=Europe/Rome \
     DATABASE_PATH=/data/campanella.db \
     APP_VERSION=${APP_VERSION}
-RUN apk add --no-cache tzdata \
+RUN apk add --no-cache libstdc++ \
  && addgroup -S -g 1001 campanella \
  && adduser -S -u 1001 -G campanella campanella \
  && mkdir -p /data \
  && chown campanella:campanella /data
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
 WORKDIR /app
 COPY --from=build --chown=campanella:campanella /app/.next/standalone ./
 COPY --from=build --chown=campanella:campanella /app/.next/static ./.next/static

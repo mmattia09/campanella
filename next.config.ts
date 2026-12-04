@@ -12,7 +12,15 @@ const nextConfig: NextConfig = {
   // the CI's own platform and run unchanged on both amd64 and arm64.
   images: { unoptimized: true },
   outputFileTracingExcludes: {
-    "*": ["**/node_modules/sharp/**", "**/node_modules/@img/**", "**/node_modules/.pnpm/sharp@*/**", "**/node_modules/.pnpm/@img+*/**"],
+    "*": [
+      "**/node_modules/sharp/**",
+      "**/node_modules/@img/**",
+      "**/node_modules/.pnpm/sharp@*/**",
+      "**/node_modules/.pnpm/@img+*/**",
+      // next/font fallback metrics (4 MB): only next/font uses them, and the app doesn't.
+      "**/next/dist/server/capsize-font-metrics.json",
+      "**/next/dist/server/font-utils.js",
+    ],
   },
   turbopack: {
     rules: {
