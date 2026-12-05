@@ -14,6 +14,7 @@ const KIND_FALLBACK: Record<string, string> = {
   sessione: "#33b679",
   blocco: "#33b679",
   compito: "#f6bf26",
+  pausa: "#9e9e9e",
 };
 
 export function eventColor(e: CalEvent, calendarColor: string): string {
@@ -60,7 +61,7 @@ function Outcome({ e }: { e: CalEvent }) {
 }
 
 function EventBlock({ e, color, compact, ask }: { e: CalEvent; color: string; compact: boolean; ask: boolean }) {
-  const lesson = e.kind === "lezione" || e.kind === "altro";
+  const lesson = e.kind === "lezione" || e.kind === "pausa" || e.kind === "altro";
   const cancelled = e.meta?.outcome?.status === "no";
   const sessionsDone = e.meta?.allocations?.length && e.meta.allocations.every((a) => a.done);
   return (

@@ -17,6 +17,7 @@ export const metadata = { title: "Evento" };
 
 const KIND_LABEL: Record<EventKind, string> = {
   lezione: "Lezione",
+  pausa: "Ricreazione",
   verifica: "Verifica",
   evento: "Evento",
   sessione: "Sessione di compiti",

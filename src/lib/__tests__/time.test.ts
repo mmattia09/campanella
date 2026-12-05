@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, fromRome, startOfWeek, toRome, weekdayOf, formatDateLong } from "../time";
+import { addDays, fromRome, startOfWeek, toRome, weekdayOf, formatDateLong, formatHours } from "../time";
 
 describe("Europe/Rome conversions", () => {
   it("handles winter (UTC+1) and summer (UTC+2) offsets", () => {
@@ -25,5 +25,14 @@ describe("Europe/Rome conversions", () => {
     expect(weekdayOf("2026-12-03")).toBe(4);
     expect(startOfWeek("2026-12-06")).toBe("2026-11-30");
     expect(formatDateLong("2026-12-03")).toBe("giovedì 3 dicembre");
+  });
+});
+
+describe("formatHours", () => {
+  it("speaks in minutes below an hour", () => {
+    expect(formatHours(0.25)).toBe("15 min");
+    expect(formatHours(1)).toBe("1 h");
+    expect(formatHours(1.5)).toBe("1 h 30");
+    expect(formatHours(2.75)).toBe("2 h 45");
   });
 });
