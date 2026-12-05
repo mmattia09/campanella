@@ -84,16 +84,16 @@ textarea {
   @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-[15px] font-medium transition active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none;
 }
 @utility btn-primary {
-  @apply btn bg-accent text-accent-text;
+  @apply btn bg-accent text-accent-text hover:brightness-110;
 }
 @utility btn-secondary {
-  @apply btn border border-border bg-surface text-text;
+  @apply btn border border-border bg-surface text-text hover:bg-surface-2;
 }
 @utility btn-ghost {
-  @apply btn text-muted;
+  @apply btn text-muted hover:text-text;
 }
 @utility btn-danger {
-  @apply btn border border-border bg-surface text-danger;
+  @apply btn border border-border bg-surface text-danger hover:bg-danger/10;
 }
 @utility input {
   @apply w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-text outline-none placeholder:text-muted focus:border-accent;
@@ -102,7 +102,7 @@ textarea {
   @apply mb-1 block text-[13px] font-medium text-muted;
 }
 @utility chip {
-  @apply inline-flex items-center justify-center rounded-full border border-border bg-surface px-3 py-1.5 text-sm font-medium text-text transition active:scale-95;
+  @apply inline-flex items-center justify-center rounded-full border border-border bg-surface px-3 py-1.5 text-sm font-medium text-text transition hover:border-muted active:scale-95;
 }
 @utility chip-on {
   @apply border-accent bg-accent text-accent-text;

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { Bell, Settings } from "lucide-react";
-import { AppNav } from "@/components/app-nav";
+import { AppNav, SideNav } from "@/components/app-nav";
 import { getCalendar } from "@/lib/config";
 import { googleStatus } from "@/lib/google";
 import { countInbox } from "@/lib/inbox";
@@ -16,27 +16,31 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!calendar && status === "ok" && !path.startsWith("/impostazioni")) redirect("/impostazioni/calendario");
 
   return (
-    <div className="pt-safe mx-auto min-h-dvh max-w-xl pb-28">
-      <div className="flex items-center justify-between px-4 pb-1 pt-3">
-        <Link href="/" className="flex items-center gap-2 text-sm font-semibold text-muted">
-          <span className="flex size-6 items-center justify-center rounded-md bg-accent text-accent-text">
-            <Bell className="size-3.5" strokeWidth={2.5} />
-          </span>
-          {calendar?.name ?? "Campanella"}
-        </Link>
-        <Link href="/impostazioni" className="rounded-full p-2 text-muted active:bg-surface-2" aria-label="Impostazioni">
-          <Settings className="size-5" />
-        </Link>
-      </div>
-      {status !== "ok" && (
-        <div className="mx-4 mb-3 rounded-xl border border-accent/40 bg-accent-soft p-3 text-sm">
-          {status === "invalid" ? "Il collegamento con Google è scaduto." : "Google non è collegato."}{" "}
-          <a href="/api/auth/login" className="font-semibold text-accent underline">
-            Ricollega
-          </a>
+    <div className="pt-safe min-h-dvh pb-28 lg:pb-12 lg:pl-60">
+      <SideNav inboxCount={countInbox()} calendarName={calendar?.name ?? "Nessun calendario"} />
+      {/* Narrow pages by default; a page with a [data-wide] element gets a desktop's width. */}
+      <div className="mx-auto max-w-xl lg:max-w-2xl lg:px-6 lg:pt-8 lg:has-[[data-wide]]:max-w-6xl">
+        <div className="flex items-center justify-between px-4 pb-1 pt-3 lg:hidden">
+          <Link href="/" className="flex items-center gap-2 text-sm font-semibold text-muted">
+            <span className="flex size-6 items-center justify-center rounded-md bg-accent text-accent-text">
+              <Bell className="size-3.5" strokeWidth={2.5} />
+            </span>
+            {calendar?.name ?? "Campanella"}
+          </Link>
+          <Link href="/impostazioni" className="rounded-full p-2 text-muted active:bg-surface-2 hover:bg-surface-2" aria-label="Impostazioni">
+            <Settings className="size-5" />
+          </Link>
         </div>
-      )}
-      <main className="px-4">{children}</main>
+        {status !== "ok" && (
+          <div className="mx-4 mb-3 rounded-xl border border-accent/40 bg-accent-soft p-3 text-sm">
+            {status === "invalid" ? "Il collegamento con Google è scaduto." : "Google non è collegato."}{" "}
+            <a href="/api/auth/login" className="font-semibold text-accent underline">
+              Ricollega
+            </a>
+          </div>
+        )}
+        <main className="px-4">{children}</main>
+      </div>
       <AppNav inboxCount={countInbox()} />
     </div>
   );

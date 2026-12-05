@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Check, CircleHelp, X } from "lucide-react";
-import { colorHex } from "@/lib/colors";
+import { colorHex, textOn } from "@/lib/colors";
 import { layoutDay, needsOutcome, type CalEvent } from "@/lib/event-model";
 import type { DaySchedule } from "@/lib/schedule";
 import { formatDateShort, nowMinutesRome, todayRome, toMinutes, WEEKDAYS_SHORT, weekdayOf, type DateStr } from "@/lib/time";
@@ -15,6 +15,7 @@ const KIND_FALLBACK: Record<string, string> = {
   blocco: "#33b679",
   compito: "#f6bf26",
   pausa: "#9e9e9e",
+  supplenza: "#f6bf26",
 };
 
 export function eventColor(e: CalEvent, calendarColor: string): string {
@@ -67,20 +68,20 @@ function EventBlock({ e, color, compact, ask }: { e: CalEvent; color: string; co
   return (
     <Link
       href={`/evento/${encodeURIComponent(e.id)}`}
-      className={`flex h-full flex-col overflow-hidden rounded-lg border-l-[3px] px-1.5 py-1 text-left leading-tight active:opacity-70 ${compact ? "text-[10px]" : "text-[13px]"}`}
+      className={`flex h-full flex-col overflow-hidden rounded-lg border-l-[3px] px-1.5 py-1 text-left leading-tight active:opacity-70 ${compact ? "text-[10px] lg:text-xs" : "text-[13px]"} hover:brightness-95`}
       style={{
         borderColor: color,
         background: lesson ? `color-mix(in srgb, ${color} 14%, var(--surface))` : color,
-        color: lesson ? "var(--text)" : "#fff",
+        color: lesson ? "var(--text)" : textOn(color),
       }}
     >
       <span className={`flex items-start gap-1 font-semibold ${cancelled ? "line-through opacity-70" : ""}`}>
-        <span className={compact ? "line-clamp-3 break-words" : "line-clamp-2"}>{e.title}</span>
+        <span className={compact ? "line-clamp-3 break-words lg:line-clamp-2" : "line-clamp-2"}>{e.title}</span>
         {!compact && <Outcome e={e} />}
         {!compact && sessionsDone ? <Check className="size-3.5 shrink-0" strokeWidth={3} /> : null}
       </span>
-      {!compact && e.start && (
-        <span className="opacity-80">
+      {e.start && (
+        <span className={`opacity-80 ${compact ? "hidden lg:block" : ""}`}>
           {e.start}–{e.end}
         </span>
       )}
@@ -104,14 +105,15 @@ type Column = { date: DateStr; events: CalEvent[]; schedule: DaySchedule };
 export function TimeGrid({ columns, calendarColor, compact = false }: { columns: Column[]; calendarColor: string; compact?: boolean }) {
   const now = useNow();
   const { from, to } = range(columns);
-  const ppm = compact ? 0.8 : 1.15; // pixels per minute
-  const height = (to - from) * ppm;
+  // Pixels per minute, as a CSS variable so the week view can grow on desktop.
+  const px = (minutes: number, minus = 0) => `calc(${minutes} * var(--ppm)${minus ? ` - ${minus}px` : ""})`;
+  const height = px(to - from);
   const hours: number[] = [];
   for (let h = from; h <= to; h += 60) hours.push(h);
   const multi = columns.length > 1;
 
   return (
-    <div>
+    <div className={compact ? "[--ppm:0.8px] lg:[--ppm:1.1px]" : "[--ppm:1.15px]"}>
       {multi && (
         <div className="sticky top-0 z-10 ml-9 flex bg-bg/95 pb-1 backdrop-blur">
           {columns.map((c) => {
@@ -143,7 +145,7 @@ export function TimeGrid({ columns, calendarColor, compact = false }: { columns:
                       key={e.id}
                       href={`/evento/${encodeURIComponent(e.id)}`}
                       className={`truncate rounded-md px-1.5 py-1 font-medium text-white ${compact ? "text-[10px]" : "text-[13px]"} ${e.meta?.tasks?.every((t) => t.done) ? "line-through opacity-60" : ""}`}
-                      style={{ background: color }}
+                      style={{ background: color, color: textOn(color) }}
                     >
                       {e.title}
                     </Link>
@@ -158,7 +160,7 @@ export function TimeGrid({ columns, calendarColor, compact = false }: { columns:
         {/* hour labels */}
         <div className="relative w-9 shrink-0">
           {hours.map((h) => (
-            <span key={h} className="absolute -translate-y-1/2 text-[10px] tabular-nums text-muted" style={{ top: (h - from) * ppm }}>
+            <span key={h} className="absolute -translate-y-1/2 text-[10px] tabular-nums text-muted" style={{ top: px(h - from) }}>
               {String(h / 60).padStart(2, "0")}:00
             </span>
           ))}
@@ -167,7 +169,7 @@ export function TimeGrid({ columns, calendarColor, compact = false }: { columns:
         <div className="relative flex flex-1 gap-1">
           {/* hour lines */}
           {hours.map((h) => (
-            <div key={h} className="pointer-events-none absolute inset-x-0 border-t border-border/70" style={{ top: (h - from) * ppm }} />
+            <div key={h} className="pointer-events-none absolute inset-x-0 border-t border-border/70" style={{ top: px(h - from) }} />
           ))}
 
           {columns.map((c) => {
@@ -176,23 +178,23 @@ export function TimeGrid({ columns, calendarColor, compact = false }: { columns:
             return (
               <div key={c.date} className="relative flex-1">
                 {periods.map((p, i) => {
-                  const top = (toMinutes(p.start) - from) * ppm;
-                  const h = (toMinutes(p.end) - toMinutes(p.start)) * ppm;
+                  const start = toMinutes(p.start) - from;
+                  const len = toMinutes(p.end) - toMinutes(p.start);
                   return (
                     <Link
                       key={i}
                       href={`/aggiungi?data=${c.date}&ore=${i + 1}`}
                       aria-label={`Aggiungi alla ${i + 1}ª ora di ${formatDateShort(c.date)}`}
                       className="absolute inset-x-0 rounded-md bg-school"
-                      style={{ top: top + 1, height: h - 2 }}
+                      style={{ top: `calc(${px(start)} + 1px)`, height: px(len, 2) }}
                     >
                       <span className="absolute right-1 top-0.5 text-[10px] font-semibold text-muted/80">{i + 1}ª</span>
                     </Link>
                   );
                 })}
                 {placed.map(({ event: e, col, cols }) => {
-                  const top = (Math.max(e.startMin, from) - from) * ppm;
-                  const h = Math.max(18, (Math.min(e.endMin, to) - Math.max(e.startMin, from)) * ppm - 2);
+                  const top = px(Math.max(e.startMin, from) - from);
+                  const h = `max(18px, ${px(Math.min(e.endMin, to) - Math.max(e.startMin, from), 2)})`;
                   return (
                     <div
                       key={e.id}
@@ -204,7 +206,7 @@ export function TimeGrid({ columns, calendarColor, compact = false }: { columns:
                   );
                 })}
                 {now && now.date === c.date && now.min >= from && now.min <= to && (
-                  <div className="pointer-events-none absolute inset-x-0 z-10 flex items-center" style={{ top: (now.min - from) * ppm }}>
+                  <div className="pointer-events-none absolute inset-x-0 z-10 flex items-center" style={{ top: px(now.min - from) }}>
                     <span className="-ml-1 size-2 rounded-full bg-accent" />
                     <span className="h-0.5 flex-1 bg-accent" />
                   </div>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, Home, Inbox, ListChecks, Plus } from "lucide-react";
+import { Bell, CalendarDays, Home, Inbox, ListChecks, Plus, Settings } from "lucide-react";
 
 const TABS = [
   { href: "/", label: "Oggi", icon: Home },
@@ -12,13 +12,18 @@ const TABS = [
   { href: "/inbox", label: "Inbox", icon: Inbox },
 ];
 
+function isActive(path: string, href: string) {
+  return href === "/" ? path === "/" : path.startsWith(href);
+}
+
+/** Bottom tab bar on phones and tablets. */
 export function AppNav({ inboxCount }: { inboxCount: number }) {
   const path = usePathname();
   return (
-    <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/90 backdrop-blur-lg">
+    <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/90 backdrop-blur-lg lg:hidden">
       <ul className="mx-auto flex max-w-xl items-stretch justify-around px-2 pt-1.5">
         {TABS.map(({ href, label, icon: Icon, primary }) => {
-          const active = href === "/" ? path === "/" : path.startsWith(href);
+          const active = isActive(path, href);
           return (
             <li key={href} className="flex-1">
               <Link
@@ -45,5 +50,49 @@ export function AppNav({ inboxCount }: { inboxCount: number }) {
         })}
       </ul>
     </nav>
+  );
+}
+
+/** Sidebar on large screens: the same destinations, plus settings. */
+export function SideNav({ inboxCount, calendarName }: { inboxCount: number; calendarName: string }) {
+  const path = usePathname();
+  const items = [...TABS.filter((t) => !t.primary), { href: "/impostazioni", label: "Impostazioni", icon: Settings }];
+  return (
+    <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border bg-surface px-3 py-5 lg:flex">
+      <Link href="/" className="mb-6 flex items-center gap-2.5 px-2">
+        <span className="flex size-8 items-center justify-center rounded-lg bg-accent text-accent-text">
+          <Bell className="size-4" strokeWidth={2.5} />
+        </span>
+        <span className="min-w-0">
+          <span className="block text-[15px] font-bold leading-tight">Campanella</span>
+          <span className="block truncate text-xs text-muted">{calendarName}</span>
+        </span>
+      </Link>
+      <Link href="/aggiungi" className="btn-primary mb-4 w-full">
+        <Plus className="size-4" strokeWidth={2.5} /> Aggiungi
+      </Link>
+      <ul className="space-y-0.5">
+        {items.map(({ href, label, icon: Icon }) => {
+          const active = isActive(path, href);
+          return (
+            <li key={href}>
+              <Link
+                href={href}
+                aria-current={active ? "page" : undefined}
+                className={`flex items-center gap-3 rounded-xl px-3 py-2 text-[15px] font-medium transition ${
+                  active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2 hover:text-text"
+                }`}
+              >
+                <Icon className="size-5" strokeWidth={active ? 2.3 : 1.8} />
+                <span className="flex-1">{label}</span>
+                {href === "/inbox" && inboxCount > 0 && (
+                  <span className="min-w-5 rounded-full bg-accent px-1.5 text-center text-xs leading-5 text-accent-text">{inboxCount}</span>
+                )}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </aside>
   );
 }

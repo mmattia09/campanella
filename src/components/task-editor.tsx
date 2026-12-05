@@ -260,7 +260,7 @@ export function SessionList({ task, token }: { task: TaskProgress; token?: strin
           <span className="text-sm font-medium tabular-nums">{formatHours(s.hours)}</span>
           <button
             aria-label="Togli sessione"
-            className="rounded-full p-1.5 text-muted active:bg-surface-2"
+            className="rounded-full p-1.5 text-muted active:bg-surface-2 hover:bg-surface-2"
             disabled={pending}
             onClick={() => exec(() => unplanSession(s.eventId, task.id, token))}
           >

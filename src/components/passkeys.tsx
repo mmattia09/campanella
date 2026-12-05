@@ -108,7 +108,7 @@ export function PasskeyManager({ passkeys }: { passkeys: PasskeyInfo[] }) {
                   {p.backedUp ? " · sincronizzata" : ""}
                 </span>
               </span>
-              <button aria-label={`Rimuovi ${p.name}`} className="rounded-full p-2 text-muted active:bg-surface-2" disabled={!!pending} onClick={() => remove(p)}>
+              <button aria-label={`Rimuovi ${p.name}`} className="rounded-full p-2 text-muted active:bg-surface-2 hover:bg-surface-2" disabled={!!pending} onClick={() => remove(p)}>
                 {pending === p.id ? <Spinner /> : <Trash2 className="size-4" />}
               </button>
             </div>
