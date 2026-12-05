@@ -41,7 +41,7 @@ export function Empty({ children }: { children: ReactNode }) {
 
 export function LinkRow({ href, children, right }: { href: string; children: ReactNode; right?: ReactNode }) {
   return (
-    <Link href={href} className="flex items-center justify-between gap-3 px-4 py-3 active:bg-surface-2">
+    <Link href={href} className="flex items-center justify-between gap-3 px-4 py-3 active:bg-surface-2 hover:bg-surface-2">
       <span className="min-w-0">{children}</span>
       {right}
     </Link>

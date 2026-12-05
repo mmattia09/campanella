@@ -24,7 +24,7 @@ export default function InboxPage() {
         <div className="card divide-y divide-border">
           {items.map((i) => (
             <div key={i.id} className="flex items-center gap-1 pr-2">
-              <Link href={`/inbox/${i.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 active:bg-surface-2">
+              <Link href={`/inbox/${i.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 active:bg-surface-2 hover:bg-surface-2">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{i.title}</span>
                   <span className="flex flex-wrap gap-x-2 text-[13px] text-muted">

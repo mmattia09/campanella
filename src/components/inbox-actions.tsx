@@ -10,7 +10,7 @@ export function DeleteInboxButton({ id }: { id: string }) {
   return (
     <button
       aria-label="Elimina"
-      className="rounded-full p-2 text-muted active:bg-surface-2"
+      className="rounded-full p-2 text-muted active:bg-surface-2 hover:bg-surface-2"
       disabled={pending}
       onClick={() => confirm("Eliminare questo elemento dall'inbox?") && exec(() => deleteInboxItem(id))}
     >

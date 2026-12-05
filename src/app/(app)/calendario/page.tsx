@@ -40,7 +40,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   }
 
   return (
-    <div className="space-y-4">
+    <div data-wide className="space-y-4">
       <div className="flex items-center gap-2 px-1">
         <h1 className="min-w-0 flex-1 truncate text-[22px] font-bold capitalize tracking-tight">{title}</h1>
         <Link href={href(addDays(date, -step))} className="btn-secondary size-10 p-0" aria-label="Precedente">
@@ -51,8 +51,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         </Link>
       </div>
 
-      <div className="flex items-center gap-2">
-        <div className="flex flex-1 rounded-xl bg-surface-2 p-1 text-sm font-medium">
+      <div className="flex items-center gap-2 lg:justify-end">
+        <div className="flex flex-1 rounded-xl lg:max-w-xs lg:flex-none lg:basis-72 bg-surface-2 p-1 text-sm font-medium">
           {(["giorno", "settimana"] as const).map((v) => (
             <Link key={v} href={href(date, v)} className={`flex-1 rounded-lg py-1.5 text-center capitalize ${view === v ? "bg-surface shadow-sm" : "text-muted"}`}>
               {v}
@@ -77,7 +77,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
           />
         </div>
       )}
-      <p className="px-1 text-center text-xs text-muted">Tocca un&apos;ora libera per aggiungere una verifica o un evento lì.</p>
+      <p className="px-1 text-center text-xs text-muted">Tocca un&apos;ora libera per aggiungere lì una verifica, una supplenza o un evento.</p>
     </div>
   );
 }

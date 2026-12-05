@@ -15,7 +15,7 @@ export function Progress({ value, max }: { value: number; max: number }) {
 export function TaskRow({ task: t, today }: { task: TaskProgress; today: string }) {
   const late = !t.complete && diffDays(today, t.dueDate) < 0;
   return (
-    <Link href={`/compiti/${encodeURIComponent(t.id)}`} className="flex items-start gap-3 px-4 py-3 active:bg-surface-2">
+    <Link href={`/compiti/${encodeURIComponent(t.id)}`} className="flex items-start gap-3 px-4 py-3 active:bg-surface-2 hover:bg-surface-2">
       {t.complete ? <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-ok" /> : <Circle className="mt-0.5 size-5 shrink-0 text-muted" />}
       <span className="min-w-0 flex-1 space-y-1.5">
         <span className={`block truncate font-medium ${t.complete ? "text-muted line-through" : ""}`}>{t.title}</span>

@@ -43,11 +43,27 @@ export default async function TodayPage() {
   const todaySchedule = dayOf(schedule, weekdayOf(today));
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Oggi" subtitle={formatDateLong(today)} />
+    <div data-wide className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-start lg:gap-x-8 lg:gap-y-2">
+      <div className="lg:col-span-2">
+        <PageHeader title="Oggi" subtitle={formatDateLong(today)} />
+      </div>
 
+      <div className="contents lg:col-start-1 lg:row-start-2 lg:block">
+        <section className="order-2">
+          <h2 className="section-title">La giornata</h2>
+          {todays.length === 0 && !todaySchedule.enabled ? (
+            <Empty>Niente scuola e nessun impegno oggi.</Empty>
+          ) : (
+            <div className="card p-3">
+              <TimeGrid columns={[{ date: today, events: todays, schedule: todaySchedule }]} calendarColor={calColor} />
+            </div>
+          )}
+        </section>
+      </div>
+
+      <div className="contents lg:col-start-2 lg:row-start-2 lg:block lg:space-y-6">
       {inbox > 0 && (
-        <Link href="/inbox" className="card flex items-center gap-3 p-4 active:bg-surface-2">
+        <Link href="/inbox" className="card order-1 flex items-center gap-3 p-4 active:bg-surface-2 hover:bg-surface-2">
           <Inbox className="size-5 text-accent" />
           <span className="flex-1 font-medium">
             {inbox === 1 ? "1 compito da organizzare" : `${inbox} compiti da organizzare`}
@@ -57,7 +73,7 @@ export default async function TodayPage() {
       )}
 
       {pending.length > 0 && (
-        <section>
+        <section className="order-1">
           <h2 className="section-title">Da confermare</h2>
           <div className="card divide-y divide-border">
             {pending.map((e) => (
@@ -74,18 +90,7 @@ export default async function TodayPage() {
         </section>
       )}
 
-      <section>
-        <h2 className="section-title">La giornata</h2>
-        {todays.length === 0 && !todaySchedule.enabled ? (
-          <Empty>Niente scuola e nessun impegno oggi.</Empty>
-        ) : (
-          <div className="card p-3">
-            <TimeGrid columns={[{ date: today, events: todays, schedule: todaySchedule }]} calendarColor={calColor} />
-          </div>
-        )}
-      </section>
-
-      <section>
+      <section className="order-3">
         <h2 className="section-title">Compiti nei prossimi giorni</h2>
         {openTasks.length === 0 ? (
           <Empty>Nessun compito in scadenza questa settimana.</Empty>
@@ -99,11 +104,11 @@ export default async function TodayPage() {
       </section>
 
       {upcomingTests.length > 0 && (
-        <section>
+        <section className="order-3">
           <h2 className="section-title">Prossime verifiche</h2>
           <div className="card divide-y divide-border">
             {upcomingTests.map((e) => (
-              <Link key={e.id} href={`/evento/${encodeURIComponent(e.id)}`} className="flex items-center gap-3 px-4 py-3 active:bg-surface-2">
+              <Link key={e.id} href={`/evento/${encodeURIComponent(e.id)}`} className="flex items-center gap-3 px-4 py-3 active:bg-surface-2 hover:bg-surface-2">
                 <Dot color={eventColor(e, calColor)} />
                 <span className="min-w-0 flex-1 truncate font-medium">{e.title}</span>
                 <span className="shrink-0 text-sm text-muted">{relativeDay(e.date, today) === formatDateShort(e.date) ? formatDateShort(e.date) : relativeDay(e.date, today)}</span>
@@ -112,6 +117,7 @@ export default async function TodayPage() {
           </div>
         </section>
       )}
+      </div>
     </div>
   );
 }
