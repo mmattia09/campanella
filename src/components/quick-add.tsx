@@ -2,9 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { BookOpenCheck, CalendarPlus } from "lucide-react";
+import { BookOpenCheck, CalendarPlus, UserRoundCog } from "lucide-react";
 import { quickAdd } from "@/app/actions";
-import { GOOGLE_COLORS, type ColorRoles } from "@/lib/colors";
+import { GOOGLE_COLORS, textOn, type ColorRoles } from "@/lib/colors";
 import type { Schedule } from "@/lib/schedule";
 import { OutcomePrompt } from "./outcome-prompt";
 import { SlotPicker, initialSlot, slotToInput } from "./slot-picker";
@@ -24,7 +24,7 @@ export function QuickAdd({
   subjects: string[];
   initialDate: string;
   initialPeriod?: number;
-  initialKind: "verifica" | "evento";
+  initialKind: "verifica" | "evento" | "supplenza";
 }) {
   const router = useRouter();
   const { pending, error, reconnect, exec, setError } = useAction();
@@ -51,7 +51,7 @@ export function QuickAdd({
     e.preventDefault();
     const input = slotToInput(slot);
     if (!input) return setError("Scegli almeno un'ora.");
-    const effectiveTitle = title.trim() || (kind === "verifica" && subject ? `verifica ${subject}` : "");
+    const effectiveTitle = title.trim() || (kind !== "evento" ? (subject ? `${kind} ${subject}` : kind === "supplenza" ? "supplenza" : "") : "");
     if (!effectiveTitle) return setError("Scrivi un titolo.");
     exec(
       () => quickAdd({ kind, title: effectiveTitle, subject: subject.trim() || undefined, notes, slot: input }),
@@ -62,14 +62,15 @@ export function QuickAdd({
     );
   }
 
-  const color = GOOGLE_COLORS[kind === "verifica" ? colors.verifica : colors.evento]?.hex;
+  const color = GOOGLE_COLORS[colors[kind]]?.hex ?? "#888";
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-3 gap-2">
         {(
           [
             ["verifica", "Verifica", BookOpenCheck],
+            ["supplenza", "Supplenza", UserRoundCog],
             ["evento", "Evento", CalendarPlus],
           ] as const
         ).map(([k, label, Icon]) => (
@@ -77,8 +78,8 @@ export function QuickAdd({
             type="button"
             key={k}
             onClick={() => setKind(k)}
-            className={`card flex items-center justify-center gap-2 py-3 font-semibold ${kind === k ? "text-white" : "text-muted"}`}
-            style={kind === k ? { background: color, borderColor: color } : undefined}
+            className={`card flex flex-col items-center justify-center gap-1 py-3 text-sm font-semibold sm:flex-row sm:gap-2 sm:text-base ${kind === k ? "" : "text-muted hover:bg-surface-2"}`}
+            style={kind === k ? { background: color, borderColor: color, color: textOn(color) } : undefined}
           >
             <Icon className="size-5" /> {label}
           </button>
@@ -86,7 +87,7 @@ export function QuickAdd({
       </div>
 
       <div className="card space-y-3 p-4">
-        {kind === "verifica" && (
+        {kind !== "evento" && (
           <label className="block">
             <span className="label">Materia</span>
             <input className="input" list="materie" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="es. Matematica" autoCapitalize="words" />
@@ -98,12 +99,14 @@ export function QuickAdd({
           </label>
         )}
         <label className="block">
-          <span className="label">Titolo{kind === "verifica" ? " (facoltativo)" : ""}</span>
+          <span className="label">Titolo{kind !== "evento" ? " (facoltativo)" : ""}</span>
           <input
             className="input"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder={kind === "verifica" ? (subject ? `verifica ${subject}` : "es. Verifica sulle derivate") : "es. Assemblea d'istituto"}
+            placeholder={
+              kind === "evento" ? "es. Assemblea d'istituto" : subject ? `${kind} ${subject}` : kind === "verifica" ? "es. Verifica sulle derivate" : "supplenza"
+            }
             enterKeyHint="next"
           />
         </label>

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Check, Copy, Plus, Sparkles, Trash2 } from "lucide-react";
 import { chooseCalendar, disconnectGoogle, proposeSchedule, saveColors, saveSchedule } from "@/app/actions";
-import { GOOGLE_COLORS, ROLE_LABELS, type ColorRoles } from "@/lib/colors";
+import { GOOGLE_COLORS, ROLE_LABELS, textOn, type ColorRoles } from "@/lib/colors";
 import { validateDay, type Schedule } from "@/lib/schedule";
 import { fromMinutes, toMinutes, WEEKDAYS } from "@/lib/time";
 import { useAction } from "./use-action";
@@ -25,7 +25,7 @@ export function CalendarList({ calendars, current }: { calendars: { id: string; 
               setPicked(c.id);
               exec(() => chooseCalendar(c.id), () => router.push("/impostazioni/orario?primo=1"));
             }}
-            className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-surface-2"
+            className="flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-surface-2 hover:bg-surface-2"
           >
             <span className="size-3.5 shrink-0 rounded-full" style={{ background: c.color ?? "#999" }} />
             <span className="min-w-0 flex-1">
@@ -177,7 +177,7 @@ export function ColorSettings({ initial }: { initial: ColorRoles }) {
                 className={`flex size-8 items-center justify-center rounded-full ${c[role] === id ? "ring-2 ring-text ring-offset-2 ring-offset-surface" : ""}`}
                 style={{ background: hex }}
               >
-                {c[role] === id && <Check className="size-4 text-white" strokeWidth={3} />}
+                {c[role] === id && <Check className="size-4" style={{ color: textOn(hex) }} strokeWidth={3} />}
               </button>
             ))}
           </div>
