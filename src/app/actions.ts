@@ -85,7 +85,7 @@ function resolveSlot(slot: SlotInput): { date: string; start?: string; end?: str
 /* ------------------------------------------------------------- quick add */
 
 const QuickAddSchema = z.object({
-  kind: z.enum(["verifica", "evento"]),
+  kind: z.enum(["verifica", "evento", "supplenza"]),
   title: z.string().trim().min(1, "Scrivi un titolo.").max(200),
   subject: z.string().trim().max(80).optional(),
   notes: z.string().max(4000).optional(),
@@ -99,7 +99,7 @@ export async function quickAdd(input: z.infer<typeof QuickAddSchema>): Promise<A
     const slot = resolveSlot(data.slot);
     const colors = getColors();
     const title =
-      data.kind === "verifica" && data.subject && !data.title.toLowerCase().includes(data.subject.toLowerCase())
+      data.kind !== "evento" && data.subject && !data.title.toLowerCase().includes(data.subject.toLowerCase())
         ? `${data.title} – ${data.subject}`
         : data.title;
     const ev = await createEvent({
@@ -107,7 +107,7 @@ export async function quickAdd(input: z.infer<typeof QuickAddSchema>): Promise<A
       date: slot.date,
       start: slot.start,
       end: slot.end,
-      colorId: data.kind === "verifica" ? colors.verifica : colors.evento,
+      colorId: colors[data.kind],
       text: data.notes?.trim() ?? "",
       meta: { v: 1, kind: data.kind, subject: data.subject || undefined, periods: slot.periods },
     });
@@ -366,6 +366,7 @@ export async function saveColors(colors: Record<string, string>): Promise<Action
     setColors({
       verifica: valid(colors.verifica) ?? cur.verifica,
       evento: valid(colors.evento) ?? cur.evento,
+      supplenza: valid(colors.supplenza) ?? cur.supplenza,
       sessione: valid(colors.sessione) ?? cur.sessione,
       compito: valid(colors.compito) ?? cur.compito,
     });

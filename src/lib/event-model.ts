@@ -5,7 +5,7 @@
 import type { Allocation, Meta, Task } from "./meta";
 import type { DateStr, TimeStr } from "./time";
 
-export type EventKind = "lezione" | "pausa" | "verifica" | "evento" | "sessione" | "compito" | "blocco" | "altro";
+export type EventKind = "lezione" | "pausa" | "verifica" | "evento" | "supplenza" | "sessione" | "compito" | "blocco" | "altro";
 
 export type CalEvent = {
   id: string;
@@ -34,6 +34,7 @@ export type CalEvent = {
 
 const VERIFICA_RE = /\b(verifica|verifiche|compito in classe|interrogazion\w*|test|esame|simulazione|prova|presentazione)\b/i;
 const BLOCCO_RE = /\b(compiti|studio|studiare|homework|study)\b/i;
+const SUPPLENZA_RE = /\bsupplenz[ae]\b/i;
 const PAUSA_RE = /\b(ricreazione|intervallo|pausa)\b/i;
 const BRACKETED_RE = /^\s*\[\s*(.*?)\s*\]\s*$/;
 
@@ -51,6 +52,7 @@ export function classify(e: Omit<CalEvent, "kind">): EventKind {
   if (e.meta?.kind) return e.meta.kind;
   if (e.meta?.allocations?.length) return "blocco";
   if (e.meta?.tasks?.length && e.allDay) return "compito";
+  if (SUPPLENZA_RE.test(e.title)) return "supplenza";
   if (VERIFICA_RE.test(e.title)) return "verifica";
   if (!e.allDay && BLOCCO_RE.test(e.title)) return "blocco";
   if (!e.allDay && PAUSA_RE.test(e.title)) return "pausa";

@@ -17,14 +17,14 @@ export default async function AddPage({ searchParams }: { searchParams: Promise<
   const period = Number(sp.ore);
   return (
     <>
-      <PageHeader title="Aggiungi" subtitle="Una verifica o un evento, su un'ora di scuola o in orario libero" />
+      <PageHeader title="Aggiungi" subtitle="Una verifica, una supplenza o un evento, su un'ora di scuola o in orario libero" />
       <QuickAdd
         schedule={getSchedule()}
         colors={getColors()}
         subjects={subjects}
         initialDate={isDateStr(sp.data) ? sp.data : today}
         initialPeriod={Number.isInteger(period) && period > 0 ? period : undefined}
-        initialKind={sp.tipo === "evento" ? "evento" : "verifica"}
+        initialKind={sp.tipo === "evento" || sp.tipo === "supplenza" ? sp.tipo : "verifica"}
       />
     </>
   );

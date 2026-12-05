@@ -222,7 +222,7 @@ data is in Google Calendar and needs nothing from Campanella to survive.
   this week and upcoming tests.
 - **Calendario** — day or week; tap an event to open it, tap an empty period to
   add something there.
-- **Aggiungi** — *Verifica* or *Evento*, then day → periods (tap one, tap another
+- **Aggiungi** — *Verifica*, *Supplenza* or *Evento*, then day → periods (tap one, tap another
   for a range) or a free time.
 - **Compiti** — open tasks with progress and unassigned hours; in a task, pick a
   day and either an existing homework block or a time for a new session.

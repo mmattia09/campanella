@@ -16,6 +16,7 @@ export const GOOGLE_COLORS: Record<string, { name: string; hex: string }> = {
 export type ColorRoles = {
   verifica: string;
   evento: string;
+  supplenza: string;
   sessione: string;
   compito: string;
 };
@@ -23,16 +24,30 @@ export type ColorRoles = {
 export const DEFAULT_COLORS: ColorRoles = {
   verifica: "11",
   evento: "3",
+  supplenza: "5",
   sessione: "2",
-  compito: "5",
+  compito: "6",
 };
 
 export const ROLE_LABELS: Record<keyof ColorRoles, string> = {
   verifica: "Verifiche",
   evento: "Eventi",
+  supplenza: "Supplenze",
   sessione: "Sessioni di compiti",
   compito: "Scadenze dei compiti",
 };
+
+/** Readable text colour on a filled event: dark on light colours such as Banana. */
+export function textOn(hex: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return "#fff";
+  const n = parseInt(m[1], 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? "#1c1c1a" : "#fff";
+}
 
 export function colorHex(colorId: string | null | undefined, fallback: string): string {
   return (colorId && GOOGLE_COLORS[colorId]?.hex) || fallback;

@@ -108,6 +108,8 @@ describe("calendar conventions", () => {
     expect(kindOf("prova b")).toBe("verifica");
     expect(kindOf("interrogazione storia")).toBe("verifica");
     expect(kindOf("rassegna")).toBe("altro");
+    expect(kindOf("supplenza")).toBe("supplenza");
+    expect(kindOf("[ supplenza ]", { recurring: true })).toBe("supplenza");
   });
 
   it("splits a double lesson where single lessons end on other days", () => {

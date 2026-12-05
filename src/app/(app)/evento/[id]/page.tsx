@@ -20,6 +20,7 @@ const KIND_LABEL: Record<EventKind, string> = {
   pausa: "Ricreazione",
   verifica: "Verifica",
   evento: "Evento",
+  supplenza: "Supplenza",
   sessione: "Sessione di compiti",
   compito: "Scadenza compiti",
   blocco: "Blocco compiti",
