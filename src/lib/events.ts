@@ -5,7 +5,7 @@ import { getCalendar, getColors } from "./config";
 import { GoogleError, SetupError, withGoogle } from "./google";
 import { parseDescription, updateDescription, userTextPlain, buildDescription, type Meta } from "./meta";
 import { addDays, APP_TZ, diffDays, fromRome, localDateTime, toRome, type DateStr, type TimeStr } from "./time";
-import { classify, type CalEvent } from "./event-model";
+import { classify, cleanTitle, type CalEvent } from "./event-model";
 
 export type { CalEvent } from "./event-model";
 
@@ -61,7 +61,7 @@ export function normalize(ev: calendar_v3.Schema$Event): CalEvent | null {
     location: ev.location ?? null,
     htmlLink: ev.htmlLink ?? null,
   };
-  return { ...base, kind: classify(base) };
+  return { ...base, title: cleanTitle(base.title) || base.title, kind: classify(base) };
 }
 
 async function listRaw(from: DateStr, to: DateStr): Promise<CalEvent[]> {

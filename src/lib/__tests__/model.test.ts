@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectTasks, layoutDay, needsOutcome, type CalEvent } from "../event-model";
+import { classify, cleanTitle, collectTasks, layoutDay, needsOutcome, type CalEvent } from "../event-model";
 import { inferSchedule, periodsCovered, defaultSchedule } from "../schedule";
 
 function ev(p: Partial<CalEvent> & { id: string }): CalEvent {
@@ -87,5 +87,38 @@ describe("schedule", () => {
 
   it("keeps defaults for days without lessons", () => {
     expect(inferSchedule([])[0]).toEqual(defaultSchedule()[0]);
+  });
+});
+
+describe("calendar conventions", () => {
+  const base = ev({ id: "x" });
+  const kindOf = (title: string, p: Partial<CalEvent> = {}) => classify({ ...base, title, ...p });
+
+  it("reads bracketed titles as lessons and strips the brackets", () => {
+    expect(kindOf("[ matematica ]")).toBe("lezione");
+    expect(cleanTitle("[ lab. informatica ]")).toBe("lab. informatica");
+    expect(cleanTitle("Assemblea")).toBe("Assemblea");
+  });
+
+  it("tells breaks, homework blocks and tests apart", () => {
+    expect(kindOf("[ ricreazione ]", { recurring: true })).toBe("pausa");
+    expect(kindOf("[ homework ]", { recurring: true })).toBe("blocco");
+    expect(kindOf(" [ study ]")).toBe("blocco");
+    expect(kindOf("verifica lab. sistemi e reti", { recurring: true })).toBe("verifica");
+    expect(kindOf("prova b")).toBe("verifica");
+    expect(kindOf("interrogazione storia")).toBe("verifica");
+    expect(kindOf("rassegna")).toBe("altro");
+  });
+
+  it("splits a double lesson where single lessons end on other days", () => {
+    const s = inferSchedule([
+      { weekday: 1, start: 460, end: 565 }, // 07:40–09:25 double
+      { weekday: 2, start: 460, end: 515 }, // 07:40–08:35
+      { weekday: 2, start: 515, end: 565 }, // 08:35–09:25
+    ]);
+    expect(s[0].periods).toEqual([
+      { start: "07:40", end: "08:35" },
+      { start: "08:35", end: "09:25" },
+    ]);
   });
 });

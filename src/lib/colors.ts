@@ -22,7 +22,7 @@ export type ColorRoles = {
 
 export const DEFAULT_COLORS: ColorRoles = {
   verifica: "11",
-  evento: "7",
+  evento: "3",
   sessione: "2",
   compito: "5",
 };

@@ -51,7 +51,7 @@ export function QuickAdd({
     e.preventDefault();
     const input = slotToInput(slot);
     if (!input) return setError("Scegli almeno un'ora.");
-    const effectiveTitle = title.trim() || (kind === "verifica" && subject ? `Verifica di ${subject}` : "");
+    const effectiveTitle = title.trim() || (kind === "verifica" && subject ? `verifica ${subject}` : "");
     if (!effectiveTitle) return setError("Scrivi un titolo.");
     exec(
       () => quickAdd({ kind, title: effectiveTitle, subject: subject.trim() || undefined, notes, slot: input }),
@@ -103,7 +103,7 @@ export function QuickAdd({
             className="input"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder={kind === "verifica" ? (subject ? `Verifica di ${subject}` : "es. Verifica sulle derivate") : "es. Assemblea d'istituto"}
+            placeholder={kind === "verifica" ? (subject ? `verifica ${subject}` : "es. Verifica sulle derivate") : "es. Assemblea d'istituto"}
             enterKeyHint="next"
           />
         </label>

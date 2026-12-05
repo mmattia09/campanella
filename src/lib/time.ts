@@ -150,7 +150,10 @@ export function ordinal(n: number): string {
   return `${n}ª`;
 }
 
+/** 0.25 → "15 min", 1 → "1 h", 1.5 → "1 h 30". */
 export function formatHours(h: number): string {
-  const r = Math.round(h * 100) / 100;
-  return `${String(r).replace(".", ",")} h`;
+  const total = Math.round(h * 60);
+  if (total < 60) return `${total} min`;
+  const m = total % 60;
+  return m ? `${Math.floor(total / 60)} h ${String(m).padStart(2, "0")}` : `${total / 60} h`;
 }

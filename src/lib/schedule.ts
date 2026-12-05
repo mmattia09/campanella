@@ -85,10 +85,13 @@ export type LessonSample = { weekday: number; start: number; end: number };
 /**
  * Propose a timetable from lesson events: for each weekday, the distinct
  * boundaries of the lessons seen become the periods. A lesson longer than
- * ~1h40 with no boundary inside is split into hour-long slots, which covers
- * the common "Matematica 8:00–10:00" double lesson.
+ * ~1h40 is split where lessons on other days start or end, or else into
+ * hour-long slots, which covers the common "Matematica 8:00–10:00" double lesson.
  */
 export function inferSchedule(samples: LessonSample[], base: Schedule = defaultSchedule()): Schedule {
+  // Boundaries seen on any day: a double lesson on Monday usually splits where
+  // single lessons end on the other days (07:40–09:25 → 08:35).
+  const everywhere = [...new Set(samples.flatMap((l) => [l.start, l.end]))].sort((a, b) => a - b);
   return base.map((day, i) => {
     const wd = i + 1;
     const lessons = samples.filter((s) => s.weekday === wd && s.end > s.start);
@@ -106,7 +109,12 @@ export function inferSchedule(samples: LessonSample[], base: Schedule = defaultS
       // Only slots some lesson actually covers (skips gaps such as a lunch break).
       if (!lessons.some((l) => l.start <= s && l.end >= e)) continue;
       const len = e - s;
-      if (len >= 100) {
+      const inner = everywhere.filter((b) => b >= s + 30 && b <= e - 30);
+      if (len >= 100 && inner.length) {
+        [s, ...inner, e].forEach((b, j, all) => {
+          if (j > 0) periods.push({ start: fromMinutes(all[j - 1]), end: fromMinutes(b) });
+        });
+      } else if (len >= 100) {
         const n = Math.round(len / 60);
         const step = len / n;
         for (let j = 0; j < n; j++) periods.push({ start: fromMinutes(s + j * step), end: fromMinutes(s + (j + 1) * step) });

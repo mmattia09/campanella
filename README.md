@@ -283,8 +283,11 @@ Where the brief left room, the simplest option won:
   because they already host sessions. Tests already in your calendar are
   recognised by title (*verifica*, *interrogazione*, *compito in classe*…) and get
   the "è successo?" prompt too, for three weeks after they end.
-- **Lessons** are timed recurring events without a Campanella block; the timetable
-  proposal reads timed events between 07:00 and 16:00, at most 3 hours long.
+- **Lessons** are timed recurring events, or titles in brackets such as
+  `[ matematica ]` (shown without them); `[ ricreazione ]`/*intervallo* are
+  breaks, and *homework*/*study*/*compiti* blocks host sessions. The timetable
+  proposal reads lessons between 07:00 and 16:00, at most 3 hours long, and splits
+  double lessons where single lessons end on other days.
 - **"Spostato" moves the event** to the new slot (the history is kept in the
   block) and the question is asked again once the new date has passed.
 - **Organise links don't need a session**: Shortcuts open Safari, not the

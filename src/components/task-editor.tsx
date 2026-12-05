@@ -26,14 +26,14 @@ import { ErrorNote, Spinner } from "./ui";
 /* ------------------------------------------------------------ fields */
 
 export function HoursStepper({ value, onChange, min = 0, max = 20 }: { value: number; onChange: (v: number) => void; min?: number; max?: number }) {
-  const step = (d: number) => onChange(Math.min(max, Math.max(min, Math.round((value + d) * 2) / 2)));
+  const step = (d: number) => onChange(Math.min(max, Math.max(min, Math.round((value + d) * 4) / 4)));
   return (
     <div className="flex items-center gap-2">
-      <button type="button" className="btn-secondary size-11 p-0" onClick={() => step(-0.5)} aria-label="Meno mezz'ora">
+      <button type="button" className="btn-secondary size-11 p-0" onClick={() => step(-0.25)} aria-label="Meno un quarto d'ora">
         <Minus className="size-4" />
       </button>
       <span className="min-w-16 text-center text-lg font-semibold tabular-nums">{formatHours(value)}</span>
-      <button type="button" className="btn-secondary size-11 p-0" onClick={() => step(0.5)} aria-label="Più mezz'ora">
+      <button type="button" className="btn-secondary size-11 p-0" onClick={() => step(0.25)} aria-label="Più un quarto d'ora">
         <Plus className="size-4" />
       </button>
     </div>
@@ -281,7 +281,7 @@ export function SessionPlanner({ task, schedule, token }: { task: TaskProgress; 
   const { pending, error, reconnect, exec } = useAction();
   const today = todayRome();
   const [date, setDate] = useState<DateStr>(today);
-  const [hours, setHours] = useState(Math.min(Math.max(task.remaining, 0.5), 2));
+  const [hours, setHours] = useState(Math.min(Math.max(task.remaining, 0.25), 2));
   const [blockId, setBlockId] = useState<string | null>(null);
   const day = dayOf(schedule, weekdayOf(date));
   const afterSchool = day.enabled ? exitOf(day) : null;
@@ -354,7 +354,7 @@ export function SessionPlanner({ task, schedule, token }: { task: TaskProgress; 
       <div className="flex items-center justify-between">
         <div>
           <span className="label">Ore</span>
-          <HoursStepper value={hours} onChange={setHours} min={0.5} max={8} />
+          <HoursStepper value={hours} onChange={setHours} min={0.25} max={8} />
         </div>
         <button type="button" className="btn-primary" disabled={pending} onClick={add}>
           {pending ? <Spinner /> : <Plus className="size-4" />} Aggiungi

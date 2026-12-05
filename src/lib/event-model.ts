@@ -5,7 +5,7 @@
 import type { Allocation, Meta, Task } from "./meta";
 import type { DateStr, TimeStr } from "./time";
 
-export type EventKind = "lezione" | "verifica" | "evento" | "sessione" | "compito" | "blocco" | "altro";
+export type EventKind = "lezione" | "pausa" | "verifica" | "evento" | "sessione" | "compito" | "blocco" | "altro";
 
 export type CalEvent = {
   id: string;
@@ -32,16 +32,29 @@ export type CalEvent = {
   kind: EventKind;
 };
 
-const VERIFICA_RE = /\b(verifica|verifiche|compito in classe|interrogazion\w*|test|esame|simulazione)\b/i;
-const BLOCCO_RE = /\b(compiti|studio|studiare|homework)\b/i;
+const VERIFICA_RE = /\b(verifica|verifiche|compito in classe|interrogazion\w*|test|esame|simulazione|prova|presentazione)\b/i;
+const BLOCCO_RE = /\b(compiti|studio|studiare|homework|study)\b/i;
+const PAUSA_RE = /\b(ricreazione|intervallo|pausa)\b/i;
+const BRACKETED_RE = /^\s*\[\s*(.*?)\s*\]\s*$/;
 
+/**
+ * Title as shown in the app: a timetable written as "[ matematica ]" (a common
+ * way to tell lessons apart in Google Calendar) loses its brackets.
+ */
+export function cleanTitle(title: string): string {
+  const m = BRACKETED_RE.exec(title);
+  return m?.[1] ? m[1] : title.trim();
+}
+
+/** `e.title` here is the raw calendar title, before `cleanTitle`. */
 export function classify(e: Omit<CalEvent, "kind">): EventKind {
   if (e.meta?.kind) return e.meta.kind;
   if (e.meta?.allocations?.length) return "blocco";
   if (e.meta?.tasks?.length && e.allDay) return "compito";
   if (VERIFICA_RE.test(e.title)) return "verifica";
   if (!e.allDay && BLOCCO_RE.test(e.title)) return "blocco";
-  if (!e.allDay && e.recurring) return "lezione";
+  if (!e.allDay && PAUSA_RE.test(e.title)) return "pausa";
+  if (!e.allDay && (e.recurring || BRACKETED_RE.test(e.title))) return "lezione";
   return "altro";
 }
 
