@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Download } from "lucide-react";
 import { ColorSettings, CopyField, DisconnectButton } from "@/components/settings";
 import { PasskeyManager } from "@/components/passkeys";
 import { PageHeader } from "@/components/ui";
@@ -25,20 +25,22 @@ export default async function SettingsPage() {
     .join(" · ");
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Impostazioni" />
+    <div data-wide className="space-y-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8 lg:gap-y-6 lg:space-y-0">
+      <div className="lg:col-span-2">
+        <PageHeader title="Impostazioni" />
+      </div>
 
       <section>
         <h2 className="section-title">Scuola</h2>
         <div className="card divide-y divide-border">
-          <Link href="/impostazioni/calendario" className="flex items-center gap-3 px-4 py-3 active:bg-surface-2">
+          <Link href="/impostazioni/calendario" className="flex items-center gap-3 px-4 py-3 active:bg-surface-2 hover:bg-surface-2">
             <span className="min-w-0 flex-1">
               <span className="block font-medium">Calendario</span>
               <span className="block truncate text-[13px] text-muted">{calendar?.name ?? "Non scelto"}</span>
             </span>
             <ChevronRight className="size-5 text-muted" />
           </Link>
-          <Link href="/impostazioni/orario" className="flex items-center gap-3 px-4 py-3 active:bg-surface-2">
+          <Link href="/impostazioni/orario" className="flex items-center gap-3 px-4 py-3 active:bg-surface-2 hover:bg-surface-2">
             <span className="min-w-0 flex-1">
               <span className="block font-medium">Orario e ore</span>
               <span className="block truncate text-[13px] text-muted">{days || "Nessun giorno di scuola"}</span>
@@ -81,6 +83,24 @@ export default async function SettingsPage() {
           <PasskeyManager
             passkeys={listPasskeys().map((p) => ({ id: p.id, name: p.name, createdAt: p.createdAt, lastUsedAt: p.lastUsedAt, backedUp: p.backedUp }))}
           />
+        </div>
+      </section>
+
+      <section id="backup">
+        <h2 className="section-title">Backup</h2>
+        <div className="card space-y-3 p-4 text-sm">
+          <p className="text-muted">
+            Scarica il database di Campanella: collegamento a Google, passkey, impostazioni e inbox. Verifiche, eventi e compiti sono già al sicuro su
+            Google Calendar. Il file contiene l&apos;accesso al tuo calendario: tienilo in un posto privato.
+          </p>
+          <a href="/api/backup" download className="btn-secondary w-full">
+            <Download className="size-4" /> Scarica backup
+          </a>
+          {env.apiToken && (
+            <p className="text-xs text-muted">
+              Per un backup automatico: <code>GET /api/backup</code> con <code>Authorization: Bearer &lt;API_TOKEN&gt;</code>.
+            </p>
+          )}
         </div>
       </section>
 
