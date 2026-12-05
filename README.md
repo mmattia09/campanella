@@ -144,9 +144,16 @@ curl -o .env https://raw.githubusercontent.com/mmattia09/campanella/main/.env.ex
 docker compose up -d
 ```
 
-The repository is private, so pulling the image needs a one-time
-`docker login ghcr.io` with a GitHub token that has `read:packages` (or make the
-package public under *Packages → campanella → Package settings*).
+#### With Portainer
+
+**Stacks → Add stack**, name it `campanella`, and either paste
+[`docker-compose.yml`](docker-compose.yml) in the *Web editor* or choose
+*Repository* with `https://github.com/mmattia09/campanella` and compose path
+`docker-compose.yml`. Under *Environment variables* add `GOOGLE_CLIENT_ID`,
+`GOOGLE_CLIENT_SECRET`, `AUTH_SECRET`, `BASE_URL` and `API_TOKEN` (optional:
+`APP_PORT`, `CAMPANELLA_TAG`), then *Deploy the stack*. The deploy stops with a
+clear message if a required one is missing. The data lives in the
+`campanella_campanella-data` volume; *Pull and redeploy* updates the image.
 
 Open `BASE_URL`, sign in with Google, pick the school calendar, then check the
 timetable (**Proponi dal calendario** fills it in from your lessons). The first
@@ -156,7 +163,7 @@ To update: `docker compose pull && docker compose up -d`. Images are tagged
 `latest` (newest `main`), the release version for each
 [release](https://github.com/mmattia09/campanella/releases) (`0.1.0`, and `0.1`
 for its patches — no leading `v`), `sha-<short>` and the full commit SHA. To pin
-a release, use `image: ghcr.io/mmattia09/campanella:0.1.0` in `docker-compose.yml`.
+a release, set `CAMPANELLA_TAG=0.1.0`.
 
 ### Configuration
 
@@ -170,6 +177,7 @@ a release, use `image: ghcr.io/mmattia09/campanella:0.1.0` in `docker-compose.ym
 | `DATABASE_PATH`        | SQLite file (image default `/data/campanella.db`, on the `/data` volume).     |
 | `TZ`                   | Process time zone for logs (`Europe/Rome`). Dates are always computed in Europe/Rome regardless. |
 | `APP_PORT`             | Compose only: host port (default `3000`).                                     |
+| `CAMPANELLA_TAG`       | Compose only: image tag (default `latest`).                                   |
 
 ### Behind a proxy
 
