@@ -201,8 +201,20 @@ app shows the *Ricollega* banner.
 
 ### Backups
 
-Back up the `/data` volume: it holds the OAuth tokens, passkeys, settings and inbox. Your
-school data is in Google Calendar and needs nothing from Campanella to survive.
+The database holds the OAuth tokens, passkeys, settings and inbox. Your school
+data is in Google Calendar and needs nothing from Campanella to survive.
+
+- **Download** a consistent snapshot from **Impostazioni → Backup**, or from a
+  script (e.g. a nightly cron job):
+
+  ```bash
+  curl -fsS -H "Authorization: Bearer $API_TOKEN" -o "campanella-$(date +%F).db" https://campanella.example.com/api/backup
+  ```
+
+  The file contains your Google refresh token: keep it somewhere private.
+- **Restore**: stop the container, copy the file into the volume as
+  `campanella.db` (removing any `campanella.db-wal`/`-shm` next to it), start it
+  again. With the same `AUTH_SECRET` and `BASE_URL`, sessions and passkeys keep working.
 
 ## Usage
 

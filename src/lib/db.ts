@@ -1,6 +1,8 @@
 import "server-only";
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
+import { randomBytes } from "node:crypto";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 /**
@@ -92,4 +94,18 @@ export function kvSet(key: string, value: unknown): void {
 
 export function kvDelete(key: string): void {
   db().prepare("DELETE FROM kv WHERE key = ?").run(key);
+}
+
+/**
+ * A consistent copy of the whole database, safe to take while the app runs
+ * (`VACUUM INTO` writes a compacted snapshot, WAL included).
+ */
+export function backupBytes(): Buffer {
+  const path = join(/* turbopackIgnore: true */ tmpdir(), `campanella-backup-${randomBytes(8).toString("hex")}.db`);
+  try {
+    db().prepare("VACUUM INTO ?").run(path);
+    return readFileSync(/* turbopackIgnore: true */ path);
+  } finally {
+    rmSync(/* turbopackIgnore: true */ path, { force: true });
+  }
 }
