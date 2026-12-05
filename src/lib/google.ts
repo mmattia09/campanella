@@ -2,6 +2,7 @@ import "server-only";
 import { auth, calendar, type calendar_v3 } from "@googleapis/calendar";
 import { db } from "./db";
 import { env } from "./env";
+import { BrokenMetaError } from "./meta";
 
 export const SCOPES = [
   "openid",
@@ -127,6 +128,8 @@ export async function withGoogle<T>(fn: (api: calendar_v3.Calendar) => Promise<T
   try {
     return await fn(api);
   } catch (e) {
+    // The app's own errors (thrown inside `fn`) already carry the right message.
+    if (e instanceof GoogleError || e instanceof ReconnectError || e instanceof SetupError || e instanceof BrokenMetaError) throw e;
     const err = e as GaxiosLike;
     const status = err.response?.status ?? err.status ?? (typeof err.code === "number" ? err.code : undefined);
     const data = err.response?.data;

@@ -1,7 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { getColors } from "./config";
-import { collectTasks, type TaskProgress } from "./event-model";
+import { collectTasks, isHomeworkBlock, type TaskProgress } from "./event-model";
 import { createEvent, deleteEvent, fetchEvent, listEvents, updateMeta } from "./events";
 import { GoogleError } from "./google";
 import type { Task } from "./meta";
@@ -61,10 +61,10 @@ export async function createTask(input: TaskInput, anchorEventId?: string): Prom
 }
 
 export async function updateTask(eventId: string, taskId: string, patch: Partial<Omit<Task, "id">>) {
-  await updateMeta(eventId, (m) => ({
-    ...m,
-    tasks: (m.tasks ?? []).map((t) => (t.id === taskId ? { ...t, ...patch } : t)),
-  }));
+  await updateMeta(eventId, (m) => {
+    if (!m.tasks?.some((t) => t.id === taskId)) throw new GoogleError("Compito non trovato in questo evento.");
+    return { ...m, tasks: m.tasks.map((t) => (t.id === taskId ? { ...t, ...patch } : t)) };
+  });
 }
 
 export async function deleteTask(task: TaskProgress) {
@@ -87,7 +87,9 @@ export async function addSession(task: Pick<Task, "id" | "title" | "subject">, t
   if (!(target.hours > 0)) throw new GoogleError("Indica quante ore dedicare alla sessione.");
   const alloc = { taskId: task.id, hours: target.hours, title: task.title };
   if (target.mode === "block") {
-    await updateMeta(target.eventId, (m) => {
+    await updateMeta(target.eventId, (m, ev) => {
+      // Only homework blocks and session events host sessions, not a lesson or a test.
+      if (!isHomeworkBlock(ev)) throw new GoogleError("Questo evento non è un blocco per i compiti.");
       const existing = (m.allocations ?? []).find((a) => a.taskId === task.id);
       const allocations = existing
         ? (m.allocations ?? []).map((a) => (a.taskId === task.id ? { ...a, hours: a.hours + target.hours } : a))
@@ -109,15 +111,16 @@ export async function addSession(task: Pick<Task, "id" | "title" | "subject">, t
 }
 
 export async function setSessionDone(eventId: string, taskId: string, done: boolean) {
-  await updateMeta(eventId, (m) => ({
-    ...m,
-    allocations: (m.allocations ?? []).map((a) => (a.taskId === taskId ? { ...a, done } : a)),
-  }));
+  await updateMeta(eventId, (m) => {
+    if (!m.allocations?.some((a) => a.taskId === taskId)) throw new GoogleError("Sessione non trovata.");
+    return { ...m, allocations: m.allocations.map((a) => (a.taskId === taskId ? { ...a, done } : a)) };
+  });
 }
 
 export async function removeSession(eventId: string, taskId: string) {
   const ev = await fetchEvent(eventId);
-  const rest = (ev.meta?.allocations ?? []).filter((a) => a.taskId !== taskId);
+  if (!ev.meta?.allocations?.some((a) => a.taskId === taskId)) return;
+  const rest = ev.meta.allocations.filter((a) => a.taskId !== taskId);
   if (ev.meta?.kind === "sessione" && rest.length === 0) {
     await deleteEvent(eventId);
     return;

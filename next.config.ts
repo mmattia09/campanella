@@ -7,6 +7,21 @@ const nextConfig: NextConfig = {
   // previous, fully dynamic model is simpler here than Cache Components.
   cacheComponents: false,
   poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          // Organise links carry their credential in the path: never leak it in Referer.
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://accounts.google.com; object-src 'none'" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
+      },
+    ];
+  },
   // No next/image in the app, so sharp is never needed. Keeping its native
   // binaries out of the standalone output lets the Docker image build once on
   // the CI's own platform and run unchanged on both amd64 and arm64.

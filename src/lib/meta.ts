@@ -159,10 +159,12 @@ export function buildDescription(text: string, meta: Meta | null): string {
  * Apply `fn` to the meta of a description and return the new description.
  * A broken block is never overwritten silently: the caller gets an error.
  */
+export class BrokenMetaError extends Error {}
+
 export function updateDescription(desc: string | null | undefined, fn: (meta: Meta) => Meta | null): string {
   const parsed = parseDescription(desc);
   if (parsed.broken) {
-    throw new Error(
+    throw new BrokenMetaError(
       "Il blocco dati di Campanella in questo evento è danneggiato: correggilo o cancellalo da Google Calendar.",
     );
   }
