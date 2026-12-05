@@ -4,7 +4,7 @@ import { ExternalLink, ListPlus, MoveRight } from "lucide-react";
 import { ChangeOutcomeButton, DeleteEventButton, SessionCheck } from "@/components/event-actions";
 import { GoogleProblem } from "@/components/google-problem";
 import { OutcomePrompt } from "@/components/outcome-prompt";
-import { eventColor } from "@/components/timeline";
+import { eventColor } from "@/lib/colors";
 import { Dot, ErrorNote } from "@/components/ui";
 import { getCalendar, getSchedule } from "@/lib/config";
 import { needsOutcome, type EventKind } from "@/lib/event-model";

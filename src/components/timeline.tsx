@@ -3,24 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Check, CircleHelp, X } from "lucide-react";
-import { colorHex, textOn } from "@/lib/colors";
+import { eventColor, textOn } from "@/lib/colors";
 import { layoutDay, needsOutcome, type CalEvent } from "@/lib/event-model";
 import type { DaySchedule } from "@/lib/schedule";
 import { formatDateShort, nowMinutesRome, todayRome, toMinutes, WEEKDAYS_SHORT, weekdayOf, type DateStr } from "@/lib/time";
-
-const KIND_FALLBACK: Record<string, string> = {
-  verifica: "#d50000",
-  evento: "#039be5",
-  sessione: "#33b679",
-  blocco: "#33b679",
-  compito: "#f6bf26",
-  pausa: "#9e9e9e",
-  supplenza: "#f6bf26",
-};
-
-export function eventColor(e: CalEvent, calendarColor: string): string {
-  return colorHex(e.colorId, KIND_FALLBACK[e.kind] ?? calendarColor);
-}
 
 function range(days: { events: CalEvent[]; schedule: DaySchedule }[]) {
   let lo = Infinity;
