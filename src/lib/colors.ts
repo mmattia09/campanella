@@ -1,3 +1,5 @@
+import type { CalEvent } from "./event-model";
+
 /** Google Calendar's event palette (`colorId` 1–11) with its Italian names. */
 export const GOOGLE_COLORS: Record<string, { name: string; hex: string }> = {
   "1": { name: "Lavanda", hex: "#7986cb" },
@@ -51,4 +53,22 @@ export function textOn(hex: string): string {
 
 export function colorHex(colorId: string | null | undefined, fallback: string): string {
   return (colorId && GOOGLE_COLORS[colorId]?.hex) || fallback;
+}
+
+const KIND_FALLBACK: Record<string, string> = {
+  verifica: "#d50000",
+  evento: "#8e24aa",
+  sessione: "#33b679",
+  blocco: "#33b679",
+  compito: "#f4511e",
+  pausa: "#9e9e9e",
+  supplenza: "#f6bf26",
+};
+
+/**
+ * Colour of an event: its own, else one by kind, else the calendar's. Plain
+ * module (not "use client") so server pages can call it too.
+ */
+export function eventColor(e: CalEvent, calendarColor: string): string {
+  return colorHex(e.colorId, KIND_FALLBACK[e.kind] ?? calendarColor);
 }
