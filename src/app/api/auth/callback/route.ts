@@ -29,8 +29,12 @@ export async function GET(req: NextRequest) {
     return fail("google");
   }
   if (!tokens.id_token) return fail("google");
-  const ticket = await client.verifyIdToken({ idToken: tokens.id_token, audience: env.googleClientId });
-  const payload = ticket.getPayload();
+  let payload;
+  try {
+    payload = (await client.verifyIdToken({ idToken: tokens.id_token, audience: env.googleClientId })).getPayload();
+  } catch {
+    return fail("google");
+  }
   if (!payload?.email || !payload.email_verified) return fail("email");
 
   const granted = (tokens.scope ?? "").split(" ");

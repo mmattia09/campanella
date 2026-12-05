@@ -41,8 +41,19 @@ async function run<T>(fn: () => Promise<T>, opts: { refresh?: boolean } = { refr
   }
 }
 
-function requireTaskAccess(auth: { inboxId?: string; taskId?: string | null }, taskId: string) {
-  if (auth.inboxId && auth.taskId !== taskId) throw new Error("Questo link non dà accesso a questo compito.");
+/**
+ * An organise link reaches only its own task: the event holding it and the
+ * events of its sessions. Without the event check, a link could be used to
+ * write into any event of the calendar.
+ */
+async function requireTaskAccess(auth: { inboxId?: string; taskId?: string | null }, taskId: string, eventId?: string) {
+  if (!auth.inboxId) return;
+  if (auth.taskId !== taskId) throw new Error("Questo link non dà accesso a questo compito.");
+  if (eventId === undefined) return;
+  const task = await loadTask(taskId);
+  if (!task || (task.eventId !== eventId && !task.sessions.some((s) => s.eventId === eventId))) {
+    throw new Error("Questo link non dà accesso a questo evento.");
+  }
 }
 
 /* ------------------------------------------------------------------ slots */
@@ -180,7 +191,7 @@ export async function newTask(fields: TaskFields, anchorEventId?: string): Promi
 export async function editTask(eventId: string, taskId: string, fields: TaskFields, token?: string): Promise<ActionResult> {
   return run(async () => {
     const auth = await authorize(token);
-    requireTaskAccess(auth, taskId);
+    await requireTaskAccess(auth, taskId, eventId);
     const f = cleanFields(fields);
     await updateTask(eventId, taskId, { title: f.title, subject: f.subject, due: f.due, hours: f.hours, notes: f.notes });
     return null;
@@ -190,7 +201,7 @@ export async function editTask(eventId: string, taskId: string, fields: TaskFiel
 export async function toggleTaskDone(eventId: string, taskId: string, done: boolean, token?: string): Promise<ActionResult> {
   return run(async () => {
     const auth = await authorize(token);
-    requireTaskAccess(auth, taskId);
+    await requireTaskAccess(auth, taskId, eventId);
     await updateTask(eventId, taskId, { done });
     return null;
   });
@@ -218,7 +229,7 @@ export async function planSession(
 ): Promise<ActionResult> {
   return run(async () => {
     const auth = await authorize(token);
-    requireTaskAccess(auth, task.id);
+    await requireTaskAccess(auth, task.id);
     const t = SessionSchema.parse(target);
     if (t.mode === "new" && (!isDateStr(t.date) || !isTimeStr(t.start))) throw new Error("Giorno o ora non validi.");
     await addSession(task, t);
@@ -229,7 +240,7 @@ export async function planSession(
 export async function toggleSession(eventId: string, taskId: string, done: boolean, token?: string): Promise<ActionResult> {
   return run(async () => {
     const auth = await authorize(token);
-    requireTaskAccess(auth, taskId);
+    await requireTaskAccess(auth, taskId, eventId);
     await setSessionDone(eventId, taskId, done);
     return null;
   });
@@ -238,7 +249,7 @@ export async function toggleSession(eventId: string, taskId: string, done: boole
 export async function unplanSession(eventId: string, taskId: string, token?: string): Promise<ActionResult> {
   return run(async () => {
     const auth = await authorize(token);
-    requireTaskAccess(auth, taskId);
+    await requireTaskAccess(auth, taskId, eventId);
     await removeSession(eventId, taskId);
     return null;
   });

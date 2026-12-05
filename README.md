@@ -291,7 +291,11 @@ Where the brief left room, the simplest option won:
 - **"Spostato" moves the event** to the new slot (the history is kept in the
   block) and the question is asked again once the new date has passed.
 - **Organise links don't need a session**: Shortcuts open Safari, not the
-  installed PWA, so a long random token is the credential.
+  installed PWA, so a long random token is the credential. It reaches only that
+  item's task and its sessions, and pages are served with `Referrer-Policy:
+  no-referrer` so the link never leaks to other sites.
+- **Sessions are stateless** signed cookies valid for 180 days. To sign out every
+  device at once, change `AUTH_SECRET` and restart.
 - **Fixed time zone.** The app computes in Europe/Rome explicitly; `TZ` only sets
   the container's clock for logs.
 - **Cache Components off.** Every page is per-request data from Google; Next 16's

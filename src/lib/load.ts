@@ -1,5 +1,6 @@
 import "server-only";
 import { GoogleError, ReconnectError, SetupError } from "./google";
+import { BrokenMetaError } from "./meta";
 
 export type Failure = { ok: false; kind: "reconnect" | "google" | "setup" | "error"; message: string };
 export type LoadResult<T> = { ok: true; data: T } | Failure;
@@ -7,7 +8,7 @@ export type LoadResult<T> = { ok: true; data: T } | Failure;
 export function toFailure(e: unknown): Failure {
   if (e instanceof ReconnectError) return { ok: false, kind: "reconnect", message: e.message };
   if (e instanceof SetupError) return { ok: false, kind: "setup", message: e.message };
-  if (e instanceof GoogleError) return { ok: false, kind: "google", message: e.message };
+  if (e instanceof GoogleError || e instanceof BrokenMetaError) return { ok: false, kind: "google", message: e.message };
   // Re-throw Next's control-flow errors (redirect, notFound).
   if (e && typeof e === "object" && "digest" in e && String((e as { digest: unknown }).digest).startsWith("NEXT_")) throw e;
   console.error("[campanella]", e);
