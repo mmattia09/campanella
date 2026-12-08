@@ -67,13 +67,30 @@ export function isHomeworkBlock(e: CalEvent): boolean {
 
 /** Events whose outcome the app asks about once they are over. */
 export function needsOutcome(e: CalEvent, now: Date = new Date()): boolean {
-  if (e.kind !== "verifica" && e.kind !== "evento") return false;
-  // Only events the app knows about, or recognised tests, from the last 3 weeks.
-  if (!e.meta?.kind && e.kind !== "verifica") return false;
+  if (e.kind !== "verifica" && e.kind !== "evento" && e.kind !== "supplenza") return false;
+  // Only events the app knows about, or recognised tests and substitutions, from the last 3 weeks.
+  if (!e.meta?.kind && e.kind === "evento") return false;
   const end = new Date(e.endISO).getTime();
   if (end > now.getTime()) return false;
   if (now.getTime() - end > 21 * 86400000) return false;
   return !e.meta?.outcome;
+}
+
+/**
+ * A test or substitution of its own (not a lesson occurrence renamed in Google
+ * Calendar) takes the place of the lessons it overlaps: answering "sì" removes
+ * those occurrences, "no" removes the test or substitution itself.
+ */
+export function replacesLessons(e: CalEvent): boolean {
+  return (e.kind === "verifica" || e.kind === "supplenza") && !e.recurring && !e.allDay;
+}
+
+/** Lesson occurrences `e` overlaps on its day. */
+export function replacedLessons(e: CalEvent, sameDay: CalEvent[]): CalEvent[] {
+  if (!replacesLessons(e)) return [];
+  return sameDay.filter(
+    (l) => l.id !== e.id && l.kind === "lezione" && !l.allDay && l.date === e.date && l.startMin < e.endMin && l.endMin > e.startMin,
+  );
 }
 
 export function isPast(e: CalEvent, now: Date = new Date()): boolean {

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { RefreshButton } from "./calendar-sync";
 import { Bell, CalendarDays, Home, Inbox, ListChecks, Plus, Settings } from "lucide-react";
 
 const TABS = [
@@ -93,6 +94,9 @@ export function SideNav({ inboxCount, calendarName }: { inboxCount: number; cale
           );
         })}
       </ul>
+      <div className="mt-auto">
+        <RefreshButton label />
+      </div>
     </aside>
   );
 }

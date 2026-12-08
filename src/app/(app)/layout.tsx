@@ -2,7 +2,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { Bell, Settings } from "lucide-react";
+import { Suspense } from "react";
 import { AppNav, SideNav } from "@/components/app-nav";
+import { CalendarSync, RefreshButton } from "@/components/calendar-sync";
+import { eventsVersion } from "@/lib/events";
 import { getCalendar } from "@/lib/config";
 import { googleStatus } from "@/lib/google";
 import { countInbox } from "@/lib/inbox";
@@ -27,9 +30,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </span>
             {calendar?.name ?? "Campanella"}
           </Link>
-          <Link href="/impostazioni" className="rounded-full p-2 text-muted active:bg-surface-2 hover:bg-surface-2" aria-label="Impostazioni">
-            <Settings className="size-5" />
-          </Link>
+          <span className="flex items-center">
+            <RefreshButton />
+            <Link href="/impostazioni" className="rounded-full p-2 text-muted active:bg-surface-2 hover:bg-surface-2" aria-label="Impostazioni">
+              <Settings className="size-5" />
+            </Link>
+          </span>
         </div>
         {status !== "ok" && (
           <div className="mx-4 mb-3 rounded-xl border border-accent/40 bg-accent-soft p-3 text-sm">
@@ -42,6 +48,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <main className="px-4">{children}</main>
       </div>
       <AppNav inboxCount={countInbox()} />
+      {calendar && status === "ok" && (
+        <Suspense>
+          <CalendarSync version={eventsVersion()} />
+        </Suspense>
+      )}
     </div>
   );
 }

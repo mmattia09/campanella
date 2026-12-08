@@ -5,7 +5,8 @@ import { useState } from "react";
 import { BookOpenCheck, CalendarPlus, UserRoundCog } from "lucide-react";
 import { quickAdd } from "@/app/actions";
 import { GOOGLE_COLORS, textOn, type ColorRoles } from "@/lib/colors";
-import type { Schedule } from "@/lib/schedule";
+import { dayOf, type Schedule } from "@/lib/schedule";
+import { weekdayOf } from "@/lib/time";
 import { OutcomePrompt } from "./outcome-prompt";
 import { SlotPicker, initialSlot, slotToInput } from "./slot-picker";
 import { useAction } from "./use-action";
@@ -17,6 +18,9 @@ export function QuickAdd({
   subjects,
   initialDate,
   initialPeriod,
+  initialPeriodTo,
+  initialTime,
+  initialSubject,
   initialKind,
 }: {
   schedule: Schedule;
@@ -24,22 +28,36 @@ export function QuickAdd({
   subjects: string[];
   initialDate: string;
   initialPeriod?: number;
+  initialPeriodTo?: number;
+  initialTime?: { start: string; end: string };
+  initialSubject?: string;
   initialKind: "verifica" | "evento" | "supplenza";
 }) {
   const router = useRouter();
   const { pending, error, reconnect, exec, setError } = useAction();
   const [kind, setKind] = useState(initialKind);
   const [title, setTitle] = useState("");
-  const [subject, setSubject] = useState("");
+  const [subject, setSubject] = useState(initialSubject ?? "");
   const [notes, setNotes] = useState("");
-  const [slot, setSlot] = useState(() => initialSlot(schedule, initialDate, initialPeriod));
-  const [askPast, setAskPast] = useState<{ id: string; title: string } | null>(null);
+  const [slot, setSlot] = useState(() => {
+    const s = initialSlot(schedule, initialDate, initialPeriod);
+    if (s.from != null && initialPeriodTo && initialPeriodTo > s.from && initialPeriodTo <= dayOf(schedule, weekdayOf(initialDate)).periods.length) return { ...s, to: initialPeriodTo };
+    if (s.from == null && initialTime) return { ...s, mode: "orario" as const, ...initialTime };
+    return s;
+  });
+  const [askPast, setAskPast] = useState<{ id: string; title: string; replaces: string[]; removable: boolean } | null>(null);
 
   if (askPast) {
     return (
       <div className="card space-y-3 p-4">
         <p className="text-sm text-muted">Aggiunto. Questo evento è già passato:</p>
-        <OutcomePrompt eventId={askPast.id} title={askPast.title} schedule={schedule} onDone={() => setTimeout(() => router.push("/calendario?data=" + slot.date), 600)} />
+        <OutcomePrompt
+          eventId={askPast.id}
+          title={askPast.title}
+          schedule={schedule}
+          replaces={askPast.replaces}
+          removable={askPast.removable}
+          onDone={() => setTimeout(() => router.push("/calendario?data=" + slot.date), 600)} />
         <button className="btn-ghost w-full" onClick={() => router.push("/calendario?data=" + slot.date)}>
           Rispondo dopo
         </button>
@@ -56,7 +74,7 @@ export function QuickAdd({
     exec(
       () => quickAdd({ kind, title: effectiveTitle, subject: subject.trim() || undefined, notes, slot: input }),
       (r) => {
-        if (r.past) setAskPast({ id: r.id, title: effectiveTitle });
+        if (r.past) setAskPast({ id: r.id, title: effectiveTitle, replaces: r.replaces, removable: r.removable });
         else router.push(`/calendario?vista=giorno&data=${slot.date}`);
       },
     );

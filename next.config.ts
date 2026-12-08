@@ -7,6 +7,11 @@ const nextConfig: NextConfig = {
   // previous, fully dynamic model is simpler here than Cache Components.
   cacheComponents: false,
   poweredByHeader: false,
+  experimental: {
+    // Keep visited pages in the browser for 5 minutes: going back to one is
+    // instant, and CalendarSync re-renders it only if the calendar changed.
+    staleTimes: { dynamic: 300 },
+  },
   async headers() {
     return [
       {

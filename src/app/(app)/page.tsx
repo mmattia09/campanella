@@ -7,7 +7,7 @@ import { TimeGrid } from "@/components/timeline";
 import { eventColor } from "@/lib/colors";
 import { Dot, Empty, PageHeader } from "@/components/ui";
 import { getCalendar, getSchedule } from "@/lib/config";
-import { needsOutcome } from "@/lib/event-model";
+import { needsOutcome, replacedLessons, replacesLessons } from "@/lib/event-model";
 import { eventsOnDay, listEvents } from "@/lib/events";
 import { countInbox } from "@/lib/inbox";
 import { load } from "@/lib/load";
@@ -84,6 +84,8 @@ export default async function TodayPage() {
                   title={e.title}
                   when={`${relativeDay(e.date, today)}${e.start ? ` · ${e.start}–${e.end}` : ""}`}
                   schedule={schedule}
+                  replaces={replacedLessons(e, eventsOnDay(events, e.date)).map((l) => `${l.title} (${l.start}–${l.end})`)}
+                  removable={replacesLessons(e)}
                 />
               </div>
             ))}

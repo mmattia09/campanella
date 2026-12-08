@@ -165,10 +165,20 @@ export function AnchorPicker({ value, onChange, due, token }: { value: Anchor; o
 
 /* ------------------------------------------------------------ create */
 
-export function NewTaskForm({ subjects, anchorEvent, initialDue }: { subjects: string[]; anchorEvent?: { id: string; label: string }; initialDue?: string }) {
+export function NewTaskForm({
+  subjects,
+  anchorEvent,
+  initialDue,
+  initialSubject,
+}: {
+  subjects: string[];
+  anchorEvent?: { id: string; label: string };
+  initialDue?: string;
+  initialSubject?: string;
+}) {
   const router = useRouter();
   const { pending, error, reconnect, exec, setError } = useAction();
-  const [fields, setFields] = useState<TaskFields>({ title: "", subject: "", due: initialDue ?? addDays(todayRome(), 1), hours: 1, notes: "" });
+  const [fields, setFields] = useState<TaskFields>({ title: "", subject: initialSubject ?? "", due: initialDue ?? addDays(todayRome(), 1), hours: 1, notes: "" });
   const [anchor, setAnchor] = useState<Anchor>(anchorEvent ? { mode: "event", eventId: anchorEvent.id, label: anchorEvent.label } : { mode: "new" });
 
   function save(e: React.FormEvent) {

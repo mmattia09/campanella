@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Check, MoveRight, X } from "lucide-react";
 import { setOutcome } from "@/app/actions";
@@ -9,8 +10,32 @@ import { SlotPicker, initialSlot, slotToInput } from "./slot-picker";
 import { useAction } from "./use-action";
 import { ErrorNote, Spinner } from "./ui";
 
-/** "È successo?" — yes, no, or moved (to a new slot). */
-export function OutcomePrompt({ eventId, title, when, schedule, onDone }: { eventId: string; title?: string; when?: string; schedule: Schedule; onDone?: () => void }) {
+/**
+ * "È successo?" — yes, no, or moved (to a new slot). For a test or
+ * substitution of its own, "sì" deletes the lessons it replaced (`replaces`)
+ * and "no" deletes it (`removable`), after a confirmation; `leaveTo` is where
+ * to go once the event is gone.
+ */
+export function OutcomePrompt({
+  eventId,
+  title,
+  when,
+  schedule,
+  onDone,
+  replaces = [],
+  removable = false,
+  leaveTo,
+}: {
+  eventId: string;
+  title?: string;
+  when?: string;
+  schedule: Schedule;
+  onDone?: () => void;
+  replaces?: string[];
+  removable?: boolean;
+  leaveTo?: string;
+}) {
+  const router = useRouter();
   const { pending, error, reconnect, exec } = useAction();
   const [moving, setMoving] = useState(false);
   const [slot, setSlot] = useState(() => initialSlot(schedule, todayRome()));
@@ -18,11 +43,18 @@ export function OutcomePrompt({ eventId, title, when, schedule, onDone }: { even
 
   if (done) return <p className="px-1 py-2 text-sm text-muted">Segnato: {done}.</p>;
 
-  const answer = (status: "si" | "no") =>
-    exec(() => setOutcome(eventId, status), () => {
-      setDone(status === "si" ? "è successo" : "non è successo");
+  const answer = (status: "si" | "no") => {
+    if (status === "si" && replaces.length) {
+      const what = replaces.length === 1 ? `la lezione ${replaces[0]}` : `le lezioni ${replaces.join(", ")}`;
+      if (!confirm(`Elimino da Google Calendar ${what}, che è stata sostituita? Solo questa volta: le altre settimane restano.`)) return;
+    }
+    if (status === "no" && removable && !confirm(`Non è successo: elimino ${title ? `«${title}»` : "questo evento"} da Google Calendar?`)) return;
+    exec(() => setOutcome(eventId, status), (r) => {
+      setDone(r.deleted ? "non è successo, eliminato" : status === "si" ? "è successo" : "non è successo");
       onDone?.();
+      if (r.deleted && leaveTo) router.push(leaveTo);
     });
+  };
 
   return (
     <div className="space-y-3">

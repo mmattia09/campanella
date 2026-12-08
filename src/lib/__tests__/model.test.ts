@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classify, cleanTitle, collectTasks, layoutDay, needsOutcome, type CalEvent } from "../event-model";
+import { classify, cleanTitle, collectTasks, layoutDay, needsOutcome, replacedLessons, type CalEvent } from "../event-model";
 import { inferSchedule, periodsCovered, defaultSchedule } from "../schedule";
 
 function ev(p: Partial<CalEvent> & { id: string }): CalEvent {
@@ -122,5 +122,26 @@ describe("calendar conventions", () => {
       { start: "07:40", end: "08:35" },
       { start: "08:35", end: "09:25" },
     ]);
+  });
+});
+
+describe("tests and substitutions over lessons", () => {
+  const lesson = (id: string, startMin: number, endMin: number) => ev({ id, kind: "lezione", recurring: true, startMin, endMin });
+  const day = [lesson("mate", 460, 515), lesson("storia", 515, 565), lesson("inglese", 575, 625)];
+
+  it("replaces the lessons it overlaps, not the others", () => {
+    const test = ev({ id: "v", kind: "verifica", startMin: 460, endMin: 565 });
+    expect(replacedLessons(test, [...day, test]).map((l) => l.id)).toEqual(["mate", "storia"]);
+  });
+
+  it("leaves a lesson occurrence renamed into a test alone", () => {
+    const renamed = ev({ id: "v", kind: "verifica", recurring: true, startMin: 460, endMin: 515 });
+    expect(replacedLessons(renamed, day)).toEqual([]);
+  });
+
+  it("asks about substitutions too, once they are over", () => {
+    const now = new Date("2026-12-03T12:00:00Z");
+    expect(needsOutcome(ev({ id: "s", kind: "supplenza" }), now)).toBe(true);
+    expect(needsOutcome(ev({ id: "e", kind: "evento" }), now)).toBe(false);
   });
 });
