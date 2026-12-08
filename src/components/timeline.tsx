@@ -88,8 +88,11 @@ type Column = { date: DateStr; events: CalEvent[]; schedule: DaySchedule };
  * their number; events overlapping each other (a test over a lesson) are laid
  * out side by side.
  */
-export function TimeGrid({ columns, calendarColor, compact = false }: { columns: Column[]; calendarColor: string; compact?: boolean }) {
+export function TimeGrid({ columns: all, calendarColor, compact = false }: { columns: Column[]; calendarColor: string; compact?: boolean }) {
   const now = useNow();
+  // Breaks (ricreazione) are the gaps between periods already: drawing a
+  // 10-minute block only squeezes its text.
+  const columns = all.map((c) => ({ ...c, events: c.events.filter((e) => e.kind !== "pausa") }));
   const { from, to } = range(columns);
   // Pixels per minute, as a CSS variable so the week view can grow on desktop.
   const px = (minutes: number, minus = 0) => `calc(${minutes} * var(--ppm)${minus ? ` - ${minus}px` : ""})`;
