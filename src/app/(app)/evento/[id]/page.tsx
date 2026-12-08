@@ -1,17 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ExternalLink, ListPlus, MoveRight } from "lucide-react";
+import { BookOpenCheck, CalendarPlus, ExternalLink, ListPlus, MoveRight, UserRoundCog } from "lucide-react";
 import { ChangeOutcomeButton, DeleteEventButton, SessionCheck } from "@/components/event-actions";
 import { GoogleProblem } from "@/components/google-problem";
 import { OutcomePrompt } from "@/components/outcome-prompt";
 import { eventColor } from "@/lib/colors";
 import { Dot, ErrorNote } from "@/components/ui";
 import { getCalendar, getSchedule } from "@/lib/config";
-import { needsOutcome, type EventKind } from "@/lib/event-model";
-import { getEvent } from "@/lib/events";
+import { needsOutcome, replacedLessons, replacesLessons, type EventKind } from "@/lib/event-model";
+import { eventsOnDay, getEvent, listEvents } from "@/lib/events";
 import { load } from "@/lib/load";
 import { dayOf, periodsCovered } from "@/lib/schedule";
-import { formatDateLong, formatDateShort, formatHours, toRome, weekdayOf } from "@/lib/time";
+import { addDays, formatDateLong, formatDateShort, formatHours, toRome, weekdayOf } from "@/lib/time";
 
 export const metadata = { title: "Evento" };
 
@@ -41,6 +41,29 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const day = dayOf(schedule, weekdayOf(e.date));
   const periods = e.meta?.periods ?? (e.allDay || !day.enabled ? [] : periodsCovered(day, e.startMin, e.endMin));
   const color = eventColor(e, getCalendar()?.color ?? "#7986cb");
+  const replaces =
+    needsOutcome(e) && replacesLessons(e)
+      ? replacedLessons(e, eventsOnDay(await listEvents(e.date, addDays(e.date, 1)).catch(() => []), e.date)).map((l) => `${l.title} (${l.start}–${l.end})`)
+      : [];
+
+  // "Aggiungi in quest'ora": the same day and periods (or time), and the
+  // lesson's subject, already filled in.
+  const subject = e.meta?.subject ?? (e.kind === "lezione" ? e.title : undefined);
+  const addHref = (tipo: string) => {
+    const q = new URLSearchParams({ tipo, data: e.date });
+    if (periods.length) q.set("ore", periods.length > 1 ? `${periods[0]}-${periods.at(-1)}` : String(periods[0]));
+    else if (e.start && e.end && e.date === e.endDate) {
+      q.set("inizio", e.start);
+      q.set("fine", e.end);
+    }
+    if (subject && tipo !== "evento") q.set("materia", subject);
+    return `/aggiungi?${q}`;
+  };
+  const ADD = [
+    ["verifica", "Verifica", BookOpenCheck],
+    ["supplenza", "Supplenza", UserRoundCog],
+    ["evento", "Evento", CalendarPlus],
+  ] as const;
 
   return (
     <div className="space-y-4">
@@ -63,7 +86,14 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
 
       {needsOutcome(e) ? (
         <div className="card p-4">
-          <OutcomePrompt eventId={e.id} schedule={schedule} />
+          <OutcomePrompt
+            eventId={e.id}
+            title={e.title}
+            schedule={schedule}
+            replaces={replaces}
+            removable={replacesLessons(e)}
+            leaveTo={`/calendario?vista=giorno&data=${e.date}`}
+          />
         </div>
       ) : (
         e.meta?.outcome && (
@@ -113,6 +143,19 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
               <Link key={t.id} href={`/compiti/${encodeURIComponent(t.id)}`} className="flex items-center justify-between gap-3 px-4 py-3">
                 <span className={`truncate font-medium ${t.done ? "text-muted line-through" : ""}`}>{t.title}</span>
                 <span className="shrink-0 text-sm text-muted">{formatHours(t.hours)}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {!e.allDay && e.kind !== "verifica" && e.kind !== "supplenza" && (
+        <section>
+          <h2 className="section-title">Aggiungi in quest&apos;ora</h2>
+          <div className="grid grid-cols-3 gap-2">
+            {ADD.map(([tipo, label, Icon]) => (
+              <Link key={tipo} href={addHref(tipo)} className="btn-secondary flex-col gap-1 px-2 text-sm sm:flex-row sm:gap-2">
+                <Icon className="size-4" /> {label}
               </Link>
             ))}
           </div>

@@ -1,11 +1,11 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getColors, getSchedule, setCalendar, setColors, setSchedule } from "@/lib/config";
 import { GOOGLE_COLORS } from "@/lib/colors";
-import { eventsOnDay, listCalendars, listEvents, createEvent, deleteEvent, patchEvent, updateMeta, fetchEvent } from "@/lib/events";
-import { isHomeworkBlock, type CalEvent } from "@/lib/event-model";
+import { eventsOnDay, eventsVersion, listCalendars, listEvents, createEvent, deleteEvent, patchEvent, syncEvents, updateMeta, fetchEvent } from "@/lib/events";
+import { isHomeworkBlock, replacedLessons, replacesLessons, type CalEvent } from "@/lib/event-model";
 import { deleteTokens } from "@/lib/google";
 import { deleteInboxItem as dbDeleteInbox, inboxById, inboxByToken, markOrganized, updateInboxFields } from "@/lib/inbox";
 import { toFailure, type Failure } from "@/lib/load";
@@ -34,7 +34,9 @@ async function authorize(token?: string | null): Promise<{ inboxId?: string; tas
 async function run<T>(fn: () => Promise<T>, opts: { refresh?: boolean } = { refresh: true }): Promise<ActionResult<T>> {
   try {
     const data = await fn();
-    if (opts.refresh !== false) refresh();
+    // Re-render the current page and drop every other page the browser kept,
+    // so no page shows data from before this change.
+    if (opts.refresh !== false) revalidatePath("/", "layout");
     return { ok: true, data };
   } catch (e) {
     return toFailure(e);
@@ -54,6 +56,36 @@ async function requireTaskAccess(auth: { inboxId?: string; taskId?: string | nul
   if (!task || (task.eventId !== eventId && !task.sessions.some((s) => s.eventId === eventId))) {
     throw new Error("Questo link non dà accesso a questo evento.");
   }
+}
+
+/* ------------------------------------------------------------------ sync */
+
+/**
+ * Background check after a navigation: fetch the calendar again (at most every
+ * few seconds) and, if the events differ from what `seen` pages were built
+ * from, re-render the page and drop the browser's cached pages.
+ */
+export async function syncCalendar(seen: number): Promise<ActionResult<{ version: number; changed: boolean }>> {
+  return run(
+    async () => {
+      await authorize();
+      await syncEvents();
+      const version = eventsVersion();
+      const changed = version !== seen;
+      if (changed) revalidatePath("/", "layout");
+      return { version, changed };
+    },
+    { refresh: false },
+  );
+}
+
+/** "Aggiorna": always ask Google, then re-render. */
+export async function forceSync(): Promise<ActionResult<{ version: number }>> {
+  return run(async () => {
+    await authorize();
+    await syncEvents(true);
+    return { version: eventsVersion() };
+  });
 }
 
 /* ------------------------------------------------------------------ slots */
@@ -92,7 +124,9 @@ const QuickAddSchema = z.object({
   slot: SlotSchema,
 });
 
-export async function quickAdd(input: z.infer<typeof QuickAddSchema>): Promise<ActionResult<{ id: string; past: boolean }>> {
+export async function quickAdd(
+  input: z.infer<typeof QuickAddSchema>,
+): Promise<ActionResult<{ id: string; past: boolean; replaces: string[]; removable: boolean }>> {
   return run(async () => {
     await authorize();
     const data = QuickAddSchema.parse(input);
@@ -111,36 +145,56 @@ export async function quickAdd(input: z.infer<typeof QuickAddSchema>): Promise<A
       text: data.notes?.trim() ?? "",
       meta: { v: 1, kind: data.kind, subject: data.subject || undefined, periods: slot.periods },
     });
-    return { id: ev.id, past: new Date(ev.endISO).getTime() <= Date.now() };
+    const past = new Date(ev.endISO).getTime() <= Date.now();
+    // For an event added after the fact, the "è successo?" that follows needs to name the lessons it replaced.
+    const replaces = past
+      ? replacedLessons(ev, eventsOnDay(await listEvents(ev.date, addDays(ev.date, 1)), ev.date)).map((l) => `${l.title} (${l.start}–${l.end})`)
+      : [];
+    return { id: ev.id, past, replaces, removable: replacesLessons(ev) };
   });
 }
 
 /* --------------------------------------------------------------- outcome */
 
+const kindOf = (ev: CalEvent) => (ev.kind === "verifica" || ev.kind === "supplenza" ? ev.kind : "evento");
+
+/**
+ * "È successo?". For a test or substitution of its own: "sì" deletes the
+ * lesson occurrences it replaced (the series stays), "no" deletes it.
+ */
 export async function setOutcome(
   eventId: string,
   status: "si" | "no" | "spostato",
   moveTo?: SlotInput,
-): Promise<ActionResult> {
+): Promise<ActionResult<{ deleted: boolean }>> {
   return run(async () => {
     await authorize();
     const at = new Date().toISOString();
     if (status !== "spostato") {
-      await updateMeta(eventId, (m, ev) => ({ ...m, kind: m.kind ?? (ev.kind === "verifica" ? "verifica" : "evento"), outcome: { status, at } }));
-      return null;
+      const ev = await fetchEvent(eventId);
+      if (status === "no" && replacesLessons(ev)) {
+        await deleteEvent(eventId);
+        return { deleted: true };
+      }
+      if (status === "si") {
+        const sameDay = eventsOnDay(await listEvents(ev.date, addDays(ev.date, 1)), ev.date);
+        for (const lesson of replacedLessons(ev, sameDay)) await deleteEvent(lesson.id);
+      }
+      await updateMeta(eventId, (m) => ({ ...m, kind: m.kind ?? kindOf(ev), outcome: { status, at } }));
+      return { deleted: false };
     }
     if (!moveTo) throw new Error("Indica dove è stato spostato.");
     const slot = resolveSlot(moveTo);
     const ev = await fetchEvent(eventId);
     await patchEvent(eventId, { date: slot.date, start: slot.start, end: slot.end }, (m) => ({
       ...m,
-      kind: m.kind ?? (ev.kind === "verifica" ? "verifica" : "evento"),
+      kind: m.kind ?? kindOf(ev),
       periods: slot.periods,
       // A moved event is pending again: the outcome is asked once the new date passes.
       outcome: undefined,
       moves: [...(m.moves ?? []), { from: ev.allDay ? ev.date : ev.startISO, to: slot.start ? `${slot.date}T${slot.start}` : slot.date, at }],
     }));
-    return null;
+    return { deleted: false };
   });
 }
 

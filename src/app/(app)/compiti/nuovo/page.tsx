@@ -20,6 +20,8 @@ export default async function NewTaskPage({ searchParams }: { searchParams: Prom
         subjects={subjects}
         anchorEvent={anchor ? { id: anchor.id, label: `${anchor.title} · ${formatDateShort(anchor.date)}` } : undefined}
         initialDue={anchor?.date}
+        // A task added from a lesson is for that subject.
+        initialSubject={anchor ? (anchor.meta?.subject ?? (anchor.kind === "lezione" ? anchor.title : undefined)) : undefined}
       />
     </>
   );

@@ -4,7 +4,7 @@ import type { calendar_v3 } from "@googleapis/calendar";
 import { getCalendar, getColors } from "./config";
 import { GoogleError, SetupError, withGoogle } from "./google";
 import { parseDescription, updateDescription, userTextPlain, buildDescription, type Meta } from "./meta";
-import { addDays, APP_TZ, diffDays, fromRome, localDateTime, toRome, type DateStr, type TimeStr } from "./time";
+import { addDays, APP_TZ, diffDays, fromRome, localDateTime, todayRome, toRome, type DateStr, type TimeStr } from "./time";
 import { classify, cleanTitle, type CalEvent } from "./event-model";
 
 export type { CalEvent } from "./event-model";
@@ -90,8 +90,99 @@ async function listRaw(from: DateStr, to: DateStr): Promise<CalEvent[]> {
   });
 }
 
-/** Events touching [from, to) — `to` exclusive. Deduplicated per request. */
-export const listEvents = cache(listRaw);
+/* ------------------------------------------------------------------ cache
+ *
+ * Pages read events from an in-memory snapshot of a wide window around today,
+ * so moving between pages doesn't wait for Google. `syncEvents` refreshes the
+ * snapshot (the client calls it after each navigation and from "Aggiorna");
+ * the app's own changes are applied to it as they are made. `version` goes up
+ * whenever the snapshot changes, so a client can tell its pages are stale.
+ */
+
+const WINDOW = { back: 62, ahead: 190 };
+/** A sync sooner than this after the last one is skipped unless forced. */
+const SYNC_INTERVAL = 20_000;
+
+type Snapshot = { calendarId: string; from: DateStr; to: DateStr; events: CalEvent[]; syncedAt: number };
+
+declare global {
+  var __campanellaEvents: Snapshot | undefined;
+  var __campanellaSync: Promise<boolean> | undefined;
+  var __campanellaEventsVersion: number | undefined;
+}
+
+const byStart = (a: CalEvent, b: CalEvent) => a.startISO.localeCompare(b.startISO) || a.id.localeCompare(b.id);
+
+function snapshot(): Snapshot | undefined {
+  const s = globalThis.__campanellaEvents;
+  return s && s.calendarId === getCalendar()?.id ? s : undefined;
+}
+
+function bump() {
+  globalThis.__campanellaEventsVersion = (globalThis.__campanellaEventsVersion ?? 0) + 1;
+}
+
+export function eventsVersion(): number {
+  return globalThis.__campanellaEventsVersion ?? 0;
+}
+
+/**
+ * Fetch the window from Google and replace the snapshot. Returns whether
+ * anything changed. Concurrent calls share one request.
+ */
+export async function syncEvents(force = false): Promise<boolean> {
+  const current = snapshot();
+  if (!force && current && Date.now() - current.syncedAt < SYNC_INTERVAL) return false;
+  if (globalThis.__campanellaSync) return globalThis.__campanellaSync;
+  const run = (async () => {
+    const today = todayRome();
+    const from = addDays(today, -WINDOW.back);
+    const to = addDays(today, WINDOW.ahead);
+    const id = calendarId();
+    const events = (await listRaw(from, to)).sort(byStart);
+    const before = snapshot();
+    const changed = !before || before.from !== from || JSON.stringify(before.events) !== JSON.stringify(events);
+    globalThis.__campanellaEvents = { calendarId: id, from, to, events, syncedAt: Date.now() };
+    if (changed) bump();
+    return changed;
+  })();
+  globalThis.__campanellaSync = run;
+  try {
+    return await run;
+  } finally {
+    globalThis.__campanellaSync = undefined;
+  }
+}
+
+/** Keep the snapshot in step with a change the app just made. */
+function cachePut(ev: CalEvent) {
+  const s = snapshot();
+  if (!s) return;
+  const events = s.events.filter((e) => e.id !== ev.id);
+  if (ev.date < s.to && ev.endDate >= s.from) events.push(ev);
+  s.events = events.sort(byStart);
+  bump();
+}
+
+function cacheDrop(eventId: string) {
+  const s = snapshot();
+  if (!s) return;
+  s.events = s.events.filter((e) => e.id !== eventId);
+  bump();
+}
+
+async function listCached(from: DateStr, to: DateStr): Promise<CalEvent[]> {
+  let s = snapshot();
+  if (!s) {
+    await syncEvents(true);
+    s = snapshot();
+  }
+  if (s && from >= s.from && to <= s.to) return s.events.filter((e) => e.date < to && e.endDate >= from);
+  return listRaw(from, to);
+}
+
+/** Events touching [from, to) — `to` exclusive. From the snapshot when it covers the range. */
+export const listEvents = cache(listCached);
 
 export function eventsOnDay(events: CalEvent[], day: DateStr): CalEvent[] {
   return events.filter((e) => e.date <= day && e.endDate >= day);
@@ -108,7 +199,10 @@ export async function fetchEvent(eventId: string): Promise<CalEvent> {
   });
 }
 
-export const getEvent = cache(fetchEvent);
+/** One event for display: from the snapshot if it holds it, else from Google. */
+export const getEvent = cache(async (eventId: string): Promise<CalEvent> => {
+  return snapshot()?.events.find((e) => e.id === eventId) ?? fetchEvent(eventId);
+});
 
 export type NewEvent = {
   title: string;
@@ -143,7 +237,9 @@ export async function createEvent(e: NewEvent): Promise<CalEvent> {
         ...timing(e),
       },
     });
-    return normalize(res.data)!;
+    const ev = normalize(res.data)!;
+    cachePut(ev);
+    return ev;
   });
 }
 
@@ -159,7 +255,9 @@ export async function updateMeta(eventId: string, fn: (meta: Meta, ev: CalEvent)
     if (!ev) throw new GoogleError("Questo evento è stato cancellato.");
     const description = updateDescription(current.data.description, (m) => fn(m, ev));
     const res = await api.events.patch({ calendarId: id, eventId, requestBody: { description } });
-    return normalize(res.data)!;
+    const updated = normalize(res.data)!;
+    cachePut(updated);
+    return updated;
   });
 }
 
@@ -183,13 +281,16 @@ export async function patchEvent(
       body.description = buildDescription(text, meta);
     }
     const res = await api.events.patch({ calendarId: id, eventId, requestBody: body });
-    return normalize(res.data)!;
+    const updated = normalize(res.data)!;
+    cachePut(updated);
+    return updated;
   });
 }
 
 export async function deleteEvent(eventId: string): Promise<void> {
   const id = calendarId();
   await withGoogle((api) => api.events.delete({ calendarId: id, eventId }));
+  cacheDrop(eventId);
 }
 
 export async function listCalendars() {
