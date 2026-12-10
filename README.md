@@ -170,9 +170,9 @@ Google account that signs in owns the instance; any other account is refused.
 
 To update: `docker compose pull && docker compose up -d`. Images are tagged
 `latest` (newest `main`), the release version for each
-[release](https://github.com/mmattia09/campanella/releases) (`0.1.0`, and `0.1`
+[release](https://github.com/mmattia09/campanella/releases) (`0.2.0`, and `0.2`
 for its patches — no leading `v`), `sha-<short>` and the full commit SHA. To pin
-a release, set `CAMPANELLA_TAG=0.1.0`.
+a release, set `CAMPANELLA_TAG=0.2.0`.
 
 ### Configuration
 
