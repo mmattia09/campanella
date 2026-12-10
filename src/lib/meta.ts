@@ -22,7 +22,8 @@ export const BLOCK_END = "--- /campanella ---";
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const OutcomeSchema = z.object({
-  status: z.enum(["si", "no", "spostato"]),
+  // "ignorato": the user chose not to answer; the question is not asked again.
+  status: z.enum(["si", "no", "spostato", "ignorato"]),
   at: z.string(),
 });
 

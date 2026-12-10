@@ -175,3 +175,11 @@ describe("onDay", () => {
     expect(onDay(long, "2026-12-04")).toMatchObject({ startMin: 0, endMin: 24 * 60 });
   });
 });
+
+describe("ignored outcomes", () => {
+  it("stops asking once the user chose to ignore", () => {
+    const now = new Date("2026-12-03T12:00:00Z");
+    const ignored = ev({ id: "v", kind: "verifica", meta: { v: 1, kind: "verifica", outcome: { status: "ignorato", at: "2026-12-03T11:00:00Z" } } });
+    expect(needsOutcome(ignored, now)).toBe(false);
+  });
+});

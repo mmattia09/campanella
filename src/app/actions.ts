@@ -88,6 +88,19 @@ export async function forceSync(): Promise<ActionResult<{ version: number }>> {
   });
 }
 
+/** "Ignora tutte": stop asking about these events, deleting nothing. */
+export async function ignoreOutcomes(eventIds: string[]): Promise<ActionResult> {
+  return run(async () => {
+    await authorize();
+    const ids = z.array(z.string().min(1)).max(50).parse(eventIds);
+    const at = new Date().toISOString();
+    for (const id of ids) {
+      await updateMeta(id, (m, ev) => (m.outcome ? m : { ...m, kind: m.kind ?? kindOf(ev), outcome: { status: "ignorato", at } }));
+    }
+    return null;
+  });
+}
+
 /* ------------------------------------------------------------------ slots */
 
 const SlotSchema = z.discriminatedUnion("mode", [
@@ -164,7 +177,7 @@ const kindOf = (ev: CalEvent) => (ev.kind === "verifica" || ev.kind === "supplen
  */
 export async function setOutcome(
   eventId: string,
-  status: "si" | "no" | "spostato",
+  status: "si" | "no" | "spostato" | "ignorato",
   moveTo?: SlotInput,
 ): Promise<ActionResult<{ deleted: boolean }>> {
   return run(async () => {
