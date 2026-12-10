@@ -122,7 +122,9 @@ export function TimeGrid({
 
   return (
     <div
-      className={`${compact ? "[--ppm:0.8px] lg:[--ppm:1.1px]" : "[--ppm:1.15px]"} ${fill ? "lg:[--ppm:max(0.9px,calc((100dvh_-_15rem)/var(--range)))]" : ""}`}
+      className={`${compact ? "[--ppm:0.8px]" : "[--ppm:1.15px]"} ${
+        fill ? "lg:[--ppm:max(0.9px,calc((100dvh_-_15rem)/var(--range)))]" : compact ? "lg:[--ppm:1.1px]" : ""
+      }`}
       style={{ "--range": to - from } as React.CSSProperties}
     >
       {multi && (
