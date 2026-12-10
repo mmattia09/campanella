@@ -47,14 +47,21 @@ function Outcome({ e }: { e: CalEvent }) {
   return null;
 }
 
-function EventBlock({ e, color, compact, ask }: { e: CalEvent; color: string; compact: boolean; ask: boolean }) {
+function EventBlock({ e, color, compact, ask, minutes }: { e: CalEvent; color: string; compact: boolean; ask: boolean; minutes: number }) {
   const lesson = e.kind === "lezione" || e.kind === "pausa" || e.kind === "altro";
   const cancelled = e.meta?.outcome?.status === "no";
   const sessionsDone = e.meta?.allocations?.length && e.meta.allocations.every((a) => a.done);
+  // Only as many lines as the block's height holds: under 40 minutes the
+  // title alone, under an hour one line of title and the time (or, in the
+  // week view, two of title). Otherwise a line is cut through the middle.
+  const short = minutes < 40;
+  const medium = !short && minutes < 60;
+  const clamp = short || (medium && !compact) ? "line-clamp-1" : compact ? (medium ? "line-clamp-2" : "line-clamp-3 lg:line-clamp-2") : "line-clamp-2";
+  const showTime = !short && !(medium && compact);
   return (
     <Link
       href={`/evento/${encodeURIComponent(e.id)}`}
-      className={`flex h-full flex-col overflow-hidden rounded-lg border-l-[3px] px-1.5 py-1 text-left leading-tight active:opacity-70 ${compact ? "text-[10px] lg:text-xs" : "text-[13px]"} hover:brightness-95`}
+      className={`flex h-full flex-col overflow-hidden rounded-lg border-l-[3px] px-1.5 ${short ? "py-0.5" : "py-1"} text-left leading-tight active:opacity-70 ${compact ? "text-[10px] lg:text-xs" : "text-[13px]"} hover:brightness-95`}
       style={{
         borderColor: color,
         background: lesson ? `color-mix(in srgb, ${color} 14%, var(--surface))` : color,
@@ -62,11 +69,11 @@ function EventBlock({ e, color, compact, ask }: { e: CalEvent; color: string; co
       }}
     >
       <span className={`flex items-start gap-1 font-semibold ${cancelled ? "line-through opacity-70" : ""}`}>
-        <span className={compact ? "line-clamp-3 break-words lg:line-clamp-2" : "line-clamp-2"}>{e.title}</span>
+        <span className={`${clamp} ${compact ? "break-words" : ""}`}>{e.title}</span>
         {!compact && <Outcome e={e} />}
         {!compact && sessionsDone ? <Check className="size-3.5 shrink-0" strokeWidth={3} /> : null}
       </span>
-      {e.start && (
+      {e.start && showTime && (
         <span className={`opacity-80 ${compact ? "hidden lg:block" : ""}`}>
           {e.start}–{e.end}
         </span>
@@ -183,15 +190,16 @@ export function TimeGrid({ columns: all, calendarColor, compact = false }: { col
                   );
                 })}
                 {placed.map(({ event: e, col, cols }) => {
+                  const minutes = Math.min(e.endMin, to) - Math.max(e.startMin, from);
                   const top = px(Math.max(e.startMin, from) - from);
-                  const h = `max(18px, ${px(Math.min(e.endMin, to) - Math.max(e.startMin, from), 2)})`;
+                  const h = `max(18px, ${px(minutes, 2)})`;
                   return (
                     <div
                       key={e.id}
                       className="absolute p-px"
                       style={{ top, height: h, left: `${(col / cols) * 100}%`, width: `${100 / cols}%` }}
                     >
-                      <EventBlock e={e} color={eventColor(e, calendarColor)} compact={compact || cols > 2} ask={needsOutcome(e)} />
+                      <EventBlock e={e} color={eventColor(e, calendarColor)} compact={compact || cols > 2} ask={needsOutcome(e)} minutes={minutes} />
                     </div>
                   );
                 })}
