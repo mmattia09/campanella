@@ -97,8 +97,9 @@ export function diffDays(a: DateStr, b: DateStr): number {
   return Math.round((Date.UTC(yb, mb - 1, db) - Date.UTC(ya, ma - 1, da)) / 86400000);
 }
 
+/** A real calendar day as "YYYY-MM-DD" (not 2026-02-31, which Date.parse rolls over). */
 export function isDateStr(s: unknown): s is DateStr {
-  return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s + "T00:00:00Z"));
+  return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && addDays(s, 0) === s;
 }
 
 export function isTimeStr(s: unknown): s is TimeStr {
