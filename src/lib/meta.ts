@@ -53,7 +53,8 @@ export const AllocationSchema = z.object({
 
 export const MetaSchema = z.object({
   v: z.literal(1).default(1),
-  kind: z.enum(["verifica", "evento", "supplenza", "sessione", "compito"]).optional(),
+  // "lezione": the second half of a lesson occurrence split around a substitution.
+  kind: z.enum(["verifica", "evento", "supplenza", "sessione", "compito", "lezione"]).optional(),
   subject: z.string().optional(),
   periods: z.array(z.number().int().min(1).max(15)).optional(),
   outcome: OutcomeSchema.optional(),

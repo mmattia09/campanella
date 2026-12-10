@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getColors, getSchedule, setCalendar, setColors, setSchedule } from "@/lib/config";
 import { GOOGLE_COLORS } from "@/lib/colors";
 import { eventsOnDay, eventsVersion, forgetEvents, listCalendars, listEvents, createEvent, deleteEvent, patchEvent, syncEvents, updateMeta, fetchEvent } from "@/lib/events";
-import { isHomeworkBlock, replacedLessons, replacesLessons, type CalEvent } from "@/lib/event-model";
+import { describeCut, isHomeworkBlock, lessonCuts, replacesLessons, type CalEvent } from "@/lib/event-model";
 import { deleteTokens } from "@/lib/google";
 import { deleteInboxItem as dbDeleteInbox, inboxById, inboxByToken, markOrganized, updateInboxFields } from "@/lib/inbox";
 import { toFailure, type Failure } from "@/lib/load";
@@ -159,10 +159,8 @@ export async function quickAdd(
       meta: { v: 1, kind: data.kind, subject: data.subject || undefined, periods: slot.periods },
     });
     const past = new Date(ev.endISO).getTime() <= Date.now();
-    // For an event added after the fact, the "è successo?" that follows needs to name the lessons it replaced.
-    const replaces = past
-      ? replacedLessons(ev, eventsOnDay(await listEvents(ev.date, addDays(ev.date, 1)), ev.date)).map((l) => `${l.title} (${l.start}–${l.end})`)
-      : [];
+    // For an event added after the fact, the "è successo?" that follows names the lessons it overlaps.
+    const replaces = past ? lessonCuts(ev, eventsOnDay(await listEvents(ev.date, addDays(ev.date, 1)), ev.date)).map(describeCut) : [];
     return { id: ev.id, past, replaces, removable: replacesLessons(ev) };
   });
 }
@@ -172,13 +170,54 @@ export async function quickAdd(
 const kindOf = (ev: CalEvent) => (ev.kind === "verifica" || ev.kind === "supplenza" ? ev.kind : "evento");
 
 /**
- * "È successo?". For a test or substitution of its own: "sì" deletes the
- * lesson occurrences it replaced (the series stays), "no" deletes it.
+ * Give an event's time back from the lessons it overlaps, on this one day (the
+ * series stays): a lesson covered whole is deleted, one covered at the start or
+ * end is shortened, one covered in the middle is split in two. Lessons holding
+ * tasks or sessions are left alone.
+ */
+async function cutLessons(ev: CalEvent): Promise<void> {
+  const sameDay = eventsOnDay(await listEvents(ev.date, addDays(ev.date, 1)), ev.date);
+  for (const { lesson, keep, locked } of lessonCuts(ev, sameDay)) {
+    if (locked) continue;
+    if (!keep.length) {
+      await deleteEvent(lesson.id);
+      continue;
+    }
+    const [first, ...rest] = keep;
+    await patchEvent(lesson.id, { date: lesson.date, start: first.start, end: first.end });
+    for (const piece of rest) {
+      await createEvent({
+        title: lesson.title,
+        date: lesson.date,
+        start: piece.start,
+        end: piece.end,
+        colorId: lesson.colorId ?? undefined,
+        text: lesson.text,
+        meta: { v: 1, kind: "lezione" },
+      });
+    }
+  }
+}
+
+/** "Al posto delle lezioni" on an event: an outing, a competition, an assembly… */
+export async function replaceLessons(eventId: string): Promise<ActionResult> {
+  return run(async () => {
+    await authorize();
+    await cutLessons(await fetchEvent(eventId));
+    return null;
+  });
+}
+
+/**
+ * "È successo?". For a test or substitution of its own: "sì" gives its time
+ * back from the lessons it overlaps (see cutLessons), "no" deletes it. Any
+ * other event does the same on "sì" only when asked (`skipLessons`).
  */
 export async function setOutcome(
   eventId: string,
   status: "si" | "no" | "spostato" | "ignorato",
   moveTo?: SlotInput,
+  opts?: { skipLessons?: boolean },
 ): Promise<ActionResult<{ deleted: boolean }>> {
   return run(async () => {
     await authorize();
@@ -189,10 +228,7 @@ export async function setOutcome(
         await deleteEvent(eventId);
         return { deleted: true };
       }
-      if (status === "si") {
-        const sameDay = eventsOnDay(await listEvents(ev.date, addDays(ev.date, 1)), ev.date);
-        for (const lesson of replacedLessons(ev, sameDay)) await deleteEvent(lesson.id);
-      }
+      if (status === "si" && (replacesLessons(ev) || opts?.skipLessons)) await cutLessons(ev);
       await updateMeta(eventId, (m) => ({ ...m, kind: m.kind ?? kindOf(ev), outcome: { status, at } }));
       return { deleted: false };
     }

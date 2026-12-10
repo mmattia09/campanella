@@ -2,19 +2,25 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Check, EyeOff, MoveRight, X } from "lucide-react";
-import { ignoreOutcomes, setOutcome } from "@/app/actions";
+import { Check, EyeOff, MoveRight, Scissors, X } from "lucide-react";
+import { ignoreOutcomes, replaceLessons, setOutcome } from "@/app/actions";
 import type { Schedule } from "@/lib/schedule";
 import { todayRome } from "@/lib/time";
 import { SlotPicker, initialSlot, slotToInput } from "./slot-picker";
 import { useAction } from "./use-action";
 import { ErrorNote, Spinner } from "./ui";
 
+/** The confirmation before lessons are shortened, split or deleted. */
+function confirmCuts(lessons: string[]): boolean {
+  return confirm(`Aggiorno le lezioni su Google Calendar, solo in questo giorno (le altre settimane restano):\n\n• ${lessons.join("\n• ")}`);
+}
+
 /**
- * "È successo?" — yes, no, or moved (to a new slot). For a test or
- * substitution of its own, "sì" deletes the lessons it replaced (`replaces`)
- * and "no" deletes it (`removable`), after a confirmation; `leaveTo` is where
- * to go once the event is gone.
+ * "È successo?" — yes, no, or moved (to a new slot). `replaces` describes the
+ * lessons the event overlaps. For a test or substitution of its own
+ * (`removable`) "sì" gives their time back and "no" deletes it, after a
+ * confirmation; any other event gets "Sì, al posto delle lezioni" for that.
+ * `leaveTo` is where to go once the event is gone.
  */
 export function OutcomePrompt({
   eventId,
@@ -49,14 +55,11 @@ export function OutcomePrompt({
       onDone?.();
     });
 
-  const answer = (status: "si" | "no") => {
-    if (status === "si" && replaces.length) {
-      const what = replaces.length === 1 ? `la lezione ${replaces[0]}` : `le lezioni ${replaces.join(", ")}`;
-      if (!confirm(`Elimino da Google Calendar ${what}, che è stata sostituita? Solo questa volta: le altre settimane restano.`)) return;
-    }
+  const answer = (status: "si" | "no", skipLessons = false) => {
+    if (status === "si" && (removable || skipLessons) && replaces.length && !confirmCuts(replaces)) return;
     if (status === "no" && removable && !confirm(`Non è successo: elimino ${title ? `«${title}»` : "questo evento"} da Google Calendar?`)) return;
-    exec(() => setOutcome(eventId, status), (r) => {
-      setDone(r.deleted ? "non è successo, eliminato" : status === "si" ? "è successo" : "non è successo");
+    exec(() => setOutcome(eventId, status, undefined, { skipLessons }), (r) => {
+      setDone(r.deleted ? "non è successo, eliminato" : status === "si" ? (skipLessons ? "è successo, al posto delle lezioni" : "è successo") : "non è successo");
       onDone?.();
       if (r.deleted && leaveTo) router.push(leaveTo);
     });
@@ -82,6 +85,11 @@ export function OutcomePrompt({
           <MoveRight className="size-4" /> Spostato
         </button>
       </div>
+      {!moving && !removable && replaces.length > 0 && (
+        <button type="button" className="btn-secondary w-full" disabled={pending} onClick={() => answer("si", true)}>
+          <Scissors className="size-4" /> Sì, al posto delle lezioni
+        </button>
+      )}
       {!moving && (
         <button type="button" className="btn-ghost w-full py-1.5 text-sm" disabled={pending} onClick={ignore}>
           <EyeOff className="size-4" /> Ignora, non chiederlo più
@@ -111,6 +119,20 @@ export function OutcomePrompt({
           <Spinner /> Salvo su Google Calendar…
         </p>
       )}
+      <ErrorNote error={error} reconnect={reconnect} />
+    </div>
+  );
+}
+
+/** On an event that took the place of lessons (an outing, a competition): free their time. */
+export function ReplaceLessonsButton({ eventId, lessons }: { eventId: string; lessons: string[] }) {
+  const { pending, error, reconnect, exec } = useAction();
+  return (
+    <div className="space-y-2">
+      <p className="text-sm text-muted">Si sovrappone a {lessons.length === 1 ? "una lezione" : `${lessons.length} lezioni`}.</p>
+      <button type="button" className="btn-secondary w-full" disabled={pending} onClick={() => confirmCuts(lessons) && exec(() => replaceLessons(eventId))}>
+        {pending ? <Spinner /> : <Scissors className="size-4" />} Al posto delle lezioni
+      </button>
       <ErrorNote error={error} reconnect={reconnect} />
     </div>
   );

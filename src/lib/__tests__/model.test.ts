@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classify, cleanTitle, collectTasks, layoutDay, needsOutcome, onDay, replacedLessons, type CalEvent } from "../event-model";
+import { classify, cleanTitle, collectTasks, layoutDay, describeCut, lessonCuts, needsOutcome, onDay, type CalEvent } from "../event-model";
 import { inferSchedule, periodsCovered, defaultSchedule } from "../schedule";
 
 function ev(p: Partial<CalEvent> & { id: string }): CalEvent {
@@ -131,12 +131,12 @@ describe("tests and substitutions over lessons", () => {
 
   it("replaces the lessons it overlaps, not the others", () => {
     const test = ev({ id: "v", kind: "verifica", startMin: 460, endMin: 565 });
-    expect(replacedLessons(test, [...day, test]).map((l) => l.id)).toEqual(["mate", "storia"]);
+    expect(lessonCuts(test, [...day, test]).map((c) => c.lesson.id)).toEqual(["mate", "storia"]);
   });
 
   it("leaves a lesson occurrence renamed into a test alone", () => {
     const renamed = ev({ id: "v", kind: "verifica", recurring: true, startMin: 460, endMin: 515 });
-    expect(replacedLessons(renamed, day)).toEqual([]);
+    expect(lessonCuts(renamed, day)).toEqual([]);
   });
 
   it("asks about substitutions too, once they are over", () => {
@@ -181,5 +181,50 @@ describe("ignored outcomes", () => {
     const now = new Date("2026-12-03T12:00:00Z");
     const ignored = ev({ id: "v", kind: "verifica", meta: { v: 1, kind: "verifica", outcome: { status: "ignorato", at: "2026-12-03T11:00:00Z" } } });
     expect(needsOutcome(ignored, now)).toBe(false);
+  });
+});
+
+describe("lessonCuts", () => {
+  // A two-hour lesson, 09:00–11:00.
+  const lesson = ev({ id: "l", title: "[Storia]", kind: "lezione", recurring: true, start: "09:00", end: "11:00", startMin: 540, endMin: 660 });
+  const sub = (startMin: number, endMin: number, p: Partial<CalEvent> = {}) => ev({ id: "s", kind: "supplenza", startMin, endMin, ...p });
+
+  it("deletes a lesson the event covers whole", () => {
+    const [cut] = lessonCuts(sub(540, 660), [lesson]);
+    expect(cut.keep).toEqual([]);
+    expect(describeCut(cut)).toBe("Storia 09:00–11:00: eliminata");
+  });
+
+  it("shortens a lesson covered at the start or at the end", () => {
+    expect(lessonCuts(sub(540, 600), [lesson])[0].keep).toEqual([{ start: "10:00", end: "11:00" }]);
+    expect(lessonCuts(sub(600, 700), [lesson])[0].keep).toEqual([{ start: "09:00", end: "10:00" }]);
+  });
+
+  it("splits a lesson covered in the middle", () => {
+    const [cut] = lessonCuts(sub(570, 630), [lesson]);
+    expect(cut.keep).toEqual([
+      { start: "09:00", end: "09:30" },
+      { start: "10:30", end: "11:00" },
+    ]);
+    expect(describeCut(cut)).toBe("Storia 09:00–11:00: resta 09:00–09:30 e 10:30–11:00");
+  });
+
+  it("drops leftovers shorter than a quarter of an hour", () => {
+    expect(lessonCuts(sub(545, 660), [lesson])[0].keep).toEqual([]);
+  });
+
+  it("frees the whole day for an all-day event", () => {
+    const trip = ev({ id: "g", kind: "evento", allDay: true, startMin: 0, endMin: 1440 });
+    expect(lessonCuts(trip, [lesson])[0].keep).toEqual([]);
+  });
+
+  it("keeps lessons holding tasks and those on other days", () => {
+    const withTask = { ...lesson, meta: { v: 1 as const, tasks: [{ id: "t", title: "Esercizi", hours: 1, done: false }] } } as unknown as CalEvent;
+    expect(lessonCuts(sub(540, 600), [withTask])[0].locked).toBe(true);
+    expect(lessonCuts(sub(540, 600, { date: "2026-12-04", endDate: "2026-12-04" }), [lesson])).toEqual([]);
+  });
+
+  it("never cuts for lessons or homework blocks", () => {
+    expect(lessonCuts(ev({ id: "b", kind: "blocco", startMin: 540, endMin: 600 }), [lesson])).toEqual([]);
   });
 });
