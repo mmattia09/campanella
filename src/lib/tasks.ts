@@ -2,7 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { getColors } from "./config";
 import { collectTasks, isHomeworkBlock, type TaskProgress } from "./event-model";
-import { createEvent, deleteEvent, fetchEvent, listEvents, updateMeta } from "./events";
+import { createEvent, deleteEvent, fetchEvent, listEvents, patchEvent, updateMeta } from "./events";
 import { GoogleError } from "./google";
 import type { Task } from "./meta";
 import { addDays, fromMinutes, todayRome, toMinutes, type DateStr, type TimeStr } from "./time";
@@ -61,10 +61,17 @@ export async function createTask(input: TaskInput, anchorEventId?: string): Prom
 }
 
 export async function updateTask(eventId: string, taskId: string, patch: Partial<Omit<Task, "id">>) {
-  await updateMeta(eventId, (m) => {
+  const ev = await updateMeta(eventId, (m) => {
     if (!m.tasks?.some((t) => t.id === taskId)) throw new GoogleError("Compito non trovato in questo evento.");
     return { ...m, tasks: m.tasks.map((t) => (t.id === taskId ? { ...t, ...patch } : t)) };
   });
+  // A task on its own all-day event: the event follows the task's due date and title.
+  const own = ev.meta?.kind === "compito" && ev.allDay && ev.meta.tasks?.length === 1 ? ev.meta.tasks[0] : null;
+  if (own && ("title" in patch || "subject" in patch || "due" in patch)) {
+    const title = taskEventTitle(own);
+    const date = own.due ?? ev.date;
+    if (title !== ev.title || date !== ev.date) await patchEvent(eventId, { title, date });
+  }
 }
 
 export async function deleteTask(task: TaskProgress) {
