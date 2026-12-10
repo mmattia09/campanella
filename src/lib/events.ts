@@ -244,6 +244,19 @@ function timing(e: { date: DateStr; start?: TimeStr; end?: TimeStr; endDate?: Da
   };
 }
 
+/**
+ * `timing` for events.patch, which merges `start`/`end` with the stored
+ * values: the other form is cleared explicitly, or moving a timed event to a
+ * whole day (or back) would send both `date` and `dateTime`, which Google refuses.
+ */
+function patchTiming(e: { date: DateStr; start?: TimeStr; end?: TimeStr }) {
+  const t = timing(e);
+  if ("date" in t.start) {
+    return { start: { ...t.start, dateTime: null, timeZone: null }, end: { ...t.end, dateTime: null, timeZone: null } };
+  }
+  return { start: { ...t.start, date: null }, end: { ...t.end, date: null } };
+}
+
 export async function createEvent(e: NewEvent): Promise<CalEvent> {
   const id = calendarId();
   return withGoogle(async (api) => {
@@ -291,7 +304,7 @@ export async function patchEvent(
     const body: calendar_v3.Schema$Event = {};
     if (patch.title !== undefined) body.summary = patch.title;
     if (patch.colorId !== undefined) body.colorId = patch.colorId;
-    if (patch.date !== undefined) Object.assign(body, timing({ date: patch.date, start: patch.start, end: patch.end }));
+    if (patch.date !== undefined) Object.assign(body, patchTiming({ date: patch.date, start: patch.start, end: patch.end }));
     if (patch.text !== undefined || metaFn) {
       const parsed = parseDescription(current.data.description);
       if (parsed.broken && metaFn) throw new GoogleError("Il blocco dati di questo evento è danneggiato.");
