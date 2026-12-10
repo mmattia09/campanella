@@ -15,7 +15,7 @@ import { ErrorNote, Spinner } from "./ui";
 /** Title used when none is typed: "Verifica di Matematica", "Supplenza". */
 function defaultTitle(kind: "verifica" | "evento" | "supplenza", subject: string): string {
   if (kind === "evento") return "";
-  const label = kind === "verifica" ? "Verifica" : "Supplenza";
+  const label = kind === "verifica" ? "Verifica" : "supplenza";
   return subject ? `${label} di ${subject}` : kind === "supplenza" ? label : "";
 }
 
