@@ -8,11 +8,12 @@ export const dynamic = "force-dynamic";
 
 /**
  * Download the SQLite database: Google tokens, passkeys, settings and inbox.
- * The signed-in owner, or a script with `Authorization: Bearer <API_TOKEN>`.
+ * The signed-in owner, or a script with `Authorization: Bearer <BACKUP_TOKEN>`
+ * (never API_TOKEN, which a Shortcut on the phone carries).
  */
 export async function GET(req: NextRequest) {
   const bearer = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
-  const byToken = !!env.apiToken && !!bearer && safeEqual(bearer, env.apiToken);
+  const byToken = !!env.backupToken && !!bearer && safeEqual(bearer, env.backupToken);
   if (!byToken && !(await getUser())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   try {
     const bytes = backupBytes();

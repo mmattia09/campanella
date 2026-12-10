@@ -96,11 +96,17 @@ export default async function SettingsPage() {
           <a href="/api/backup" download className="btn-secondary w-full">
             <Download className="size-4" /> Scarica backup
           </a>
-          {env.apiToken && (
-            <p className="text-xs text-muted">
-              Per un backup automatico: <code>GET /api/backup</code> con <code>Authorization: Bearer &lt;API_TOKEN&gt;</code>.
-            </p>
-          )}
+          <p className="text-xs text-muted">
+            {env.backupToken ? (
+              <>
+                Per un backup automatico: <code>GET /api/backup</code> con <code>Authorization: Bearer &lt;BACKUP_TOKEN&gt;</code>.
+              </>
+            ) : (
+              <>
+                Per un backup automatico imposta <code>BACKUP_TOKEN</code> (diverso da <code>API_TOKEN</code>) e riavvia.
+              </>
+            )}
+          </p>
         </div>
       </section>
 
