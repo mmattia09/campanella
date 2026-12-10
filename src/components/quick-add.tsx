@@ -12,6 +12,13 @@ import { SlotPicker, initialSlot, slotToInput } from "./slot-picker";
 import { useAction } from "./use-action";
 import { ErrorNote, Spinner } from "./ui";
 
+/** Title used when none is typed: "Verifica di Matematica", "Supplenza". */
+function defaultTitle(kind: "verifica" | "evento" | "supplenza", subject: string): string {
+  if (kind === "evento") return "";
+  const label = kind === "verifica" ? "Verifica" : "Supplenza";
+  return subject ? `${label} di ${subject}` : kind === "supplenza" ? label : "";
+}
+
 export function QuickAdd({
   schedule,
   colors,
@@ -69,7 +76,7 @@ export function QuickAdd({
     e.preventDefault();
     const input = slotToInput(slot);
     if (!input) return setError("Scegli almeno un'ora.");
-    const effectiveTitle = title.trim() || (kind !== "evento" ? (subject ? `${kind} ${subject}` : kind === "supplenza" ? "supplenza" : "") : "");
+    const effectiveTitle = title.trim() || defaultTitle(kind, subject.trim());
     if (!effectiveTitle) return setError("Scrivi un titolo.");
     exec(
       () => quickAdd({ kind, title: effectiveTitle, subject: subject.trim() || undefined, notes, slot: input }),
@@ -122,9 +129,7 @@ export function QuickAdd({
             className="input"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder={
-              kind === "evento" ? "es. Assemblea d'istituto" : subject ? `${kind} ${subject}` : kind === "verifica" ? "es. Verifica sulle derivate" : "supplenza"
-            }
+            placeholder={kind === "evento" ? "es. Assemblea d'istituto" : defaultTitle(kind, subject.trim()) || "es. Verifica sulle derivate"}
             enterKeyHint="next"
           />
         </label>
