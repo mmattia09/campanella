@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getColors, getSchedule, setCalendar, setColors, setSchedule } from "@/lib/config";
 import { GOOGLE_COLORS } from "@/lib/colors";
-import { eventsOnDay, eventsVersion, listCalendars, listEvents, createEvent, deleteEvent, patchEvent, syncEvents, updateMeta, fetchEvent } from "@/lib/events";
+import { eventsOnDay, eventsVersion, forgetEvents, listCalendars, listEvents, createEvent, deleteEvent, patchEvent, syncEvents, updateMeta, fetchEvent } from "@/lib/events";
 import { isHomeworkBlock, replacedLessons, replacesLessons, type CalEvent } from "@/lib/event-model";
 import { deleteTokens } from "@/lib/google";
 import { deleteInboxItem as dbDeleteInbox, inboxById, inboxByToken, markOrganized, updateInboxFields } from "@/lib/inbox";
@@ -432,6 +432,7 @@ export async function disconnectGoogle(): Promise<ActionResult> {
   return run(async () => {
     await authorize();
     deleteTokens();
+    forgetEvents();
     return null;
   });
 }
