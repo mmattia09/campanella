@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ChevronRight, Inbox } from "lucide-react";
 import { GoogleProblem } from "@/components/google-problem";
-import { OutcomePrompt } from "@/components/outcome-prompt";
+import { IgnoreAllButton, OutcomePrompt } from "@/components/outcome-prompt";
 import { TaskRow } from "@/components/task-row";
 import { TimeGrid } from "@/components/timeline";
 import { eventColor } from "@/lib/colors";
@@ -75,7 +75,14 @@ export default async function TodayPage() {
 
       {pending.length > 0 && (
         <section className="order-1">
-          <h2 className="section-title">Da confermare</h2>
+          <div className="flex items-baseline justify-between">
+            <h2 className="section-title">Da confermare</h2>
+            {pending.length > 1 && (
+              <span className="mb-2 px-1">
+                <IgnoreAllButton eventIds={pending.map((e) => e.id)} />
+              </span>
+            )}
+          </div>
           <div className="card divide-y divide-border">
             {pending.map((e) => (
               <div key={e.id} className="p-4">

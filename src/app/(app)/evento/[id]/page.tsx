@@ -27,7 +27,7 @@ const KIND_LABEL: Record<EventKind, string> = {
   altro: "Evento del calendario",
 };
 
-const OUTCOME_LABEL = { si: "È successo", no: "Non è successo", spostato: "Spostato" };
+const OUTCOME_LABEL = { si: "È successo", no: "Non è successo", spostato: "Spostato", ignorato: "Ignorato" };
 
 export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
