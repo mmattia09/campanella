@@ -18,7 +18,7 @@ import {
 import { colorHex } from "@/lib/colors";
 import type { TaskProgress } from "@/lib/event-model";
 import { dayOf, exitOf, type Schedule } from "@/lib/schedule";
-import { addDays, formatDateShort, formatHours, relativeDay, todayRome, weekdayOf, type DateStr } from "@/lib/time";
+import { addDays, diffDays, formatDateShort, formatHours, relativeDay, todayRome, weekdayOf, type DateStr } from "@/lib/time";
 import { SessionCheck } from "./event-actions";
 import { useAction } from "./use-action";
 import { ErrorNote, Spinner } from "./ui";
@@ -321,7 +321,7 @@ export function SessionPlanner({ task, schedule, token }: { task: TaskProgress; 
     <div className="space-y-3">
       <div>
         <span className="label">Giorno</span>
-        <DayChips value={date} onChange={chooseDate} days={Math.max(3, Math.min(21, 1 + Math.max(0, Math.round((Date.parse(task.dueDate) - Date.parse(today)) / 86400000))))} />
+        <DayChips value={date} onChange={chooseDate} days={Math.max(3, Math.min(21, 1 + Math.max(0, diffDays(today, task.dueDate))))} />
       </div>
       <div>
         <span className="label">Quando</span>
