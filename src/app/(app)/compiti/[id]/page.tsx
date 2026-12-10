@@ -19,5 +19,5 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   }));
   if (!result.ok) return <GoogleProblem failure={result} />;
   if (!result.data.task) notFound();
-  return <TaskDetail task={result.data.task} schedule={getSchedule()} subjects={result.data.subjects} />;
+  return <TaskDetail task={result.data.task} schedule={getSchedule()} subjects={result.data.subjects} wide />;
 }
