@@ -40,13 +40,18 @@ an iPhone as a PWA.
   every calendar event on top, and a "now" line. Overlapping events sit side by
   side, so a test scheduled during a lesson appears *next to* the lesson rather
   than replacing it.
-- **Quick add** — a test (*verifica*) or a generic event, each with its own Google
-  colour (`colorId`). Place it on school periods ("3ª ora", or 2ª–4ª for a
+- **Quick add** — a test (*verifica*), a substitution (*supplenza*) or a generic
+  event, each with its own Google colour (`colorId`). Place it on school periods ("3ª ora", or 2ª–4ª for a
   multi-hour block shown across every period it covers), at a free time, or for the
-  whole day. Tapping an empty period in the calendar opens the form pre-filled.
+  whole day. Tapping an empty period in the calendar, or *Aggiungi in quest'ora* on a
+  lesson, opens the form pre-filled (the lesson's subject included).
 - **"È successo?"** — once a test or event is over, the app asks: **sì**, **no**,
   or **spostato** (pick the new slot and the event moves there, keeping a history
-  of where it was). The answer is saved in the event.
+  of where it was). The answer is saved in the event. A timed test or
+  substitution of its own takes the place of the lessons it overlaps: after a
+  confirmation, **sì** deletes those lesson occurrences (only that day's: the
+  series stays) and **no** deletes the test or substitution itself. A lesson
+  occurrence renamed into a test in Google Calendar is left alone.
 - **Homework with estimated hours** — title, subject, due date and hours. Store it
   on its own all-day event on the due date, or attach it to an existing event
   (the lesson it is due for). Split it into sessions over several days — 3 h =
@@ -67,7 +72,12 @@ an iPhone as a PWA.
 ## How it works
 
 One Next.js container and one SQLite file. The app talks to the Google Calendar
-API on the server; the browser never sees a Google token.
+API on the server; the browser never sees a Google token. Pages read from an
+in-memory copy of the calendar (about two months back and six ahead), so moving
+between them doesn't wait for Google: after each navigation the app checks
+Google in the background (at most every 20 seconds) and re-renders only if
+something changed, and **Aggiorna** reads it right away. The app's own changes
+update the copy as they are made.
 
 What goes where:
 
@@ -272,6 +282,7 @@ curl -X POST https://campanella.example.com/api/inbox \
 | ------------------ | -------------------------------------------------------------- |
 | `POST /api/inbox`  | Add an item (`title` required; `subject`, `due` `YYYY-MM-DD`, `notes`, `hours`). JSON or form body. `201` with `url`. |
 | `GET /api/inbox`   | List items not yet organised, each with its `url`.             |
+| `GET /api/backup`  | The SQLite database (see [Backups](#backups)). Bearer token or the owner's session. |
 | `GET /api/health`  | `{"ok":true}` when the database answers (used by the Docker healthcheck). |
 
 Errors: `401 unauthorized`, `400 bad_request` with `issues`, `503 api_disabled`
@@ -290,7 +301,7 @@ Where the brief left room, the simplest option won:
   the same owner account rather than a separate one. Challenges travel in a
   short-lived, HMAC-signed, `SameSite=Strict` cookie and are consumed on first
   use, so there is no extra table for them. No attestation is requested.
-- **`node:sqlite` instead of better-sqlite3/Drizzle.** Three small tables don't
+- **`node:sqlite` instead of better-sqlite3/Drizzle.** Four small tables don't
   need an ORM, and Node's built-in driver means no native module — so the Docker
   build runs once natively and the same output ships for amd64 and arm64.
 - **Narrow scopes**: `calendar.calendarlist.readonly` to list calendars and
@@ -305,7 +316,7 @@ Where the brief left room, the simplest option won:
   the "è successo?" prompt too, for three weeks after they end.
 - **Lessons** are timed recurring events, or titles in brackets such as
   `[ matematica ]` (shown without them); `[ ricreazione ]`/*intervallo* are
-  breaks, and *homework*/*study*/*compiti* blocks host sessions. The timetable
+  breaks (left out of the time grid: the gap between periods already shows them), and *homework*/*study*/*compiti* blocks host sessions. The timetable
   proposal reads lessons between 07:00 and 16:00, at most 3 hours long, and splits
   double lessons where single lessons end on other days.
 - **"Spostato" moves the event** to the new slot (the history is kept in the
@@ -322,8 +333,10 @@ Where the brief left room, the simplest option won:
   previous, fully dynamic model is simpler here.
 - **No service worker.** iOS installs the PWA from the manifest alone, and the app
   is useless offline anyway (Google Calendar is the data).
-- **Deleting from the app** is limited to events Campanella created; everything
-  else is edited in Google Calendar.
+- **Deleting from the app** is limited to events Campanella created, plus what
+  "è successo?" removes after asking (the lesson occurrences a test replaced, or
+  a test or substitution that didn't happen); everything else is edited in
+  Google Calendar.
 
 ## Development
 
