@@ -261,7 +261,7 @@ export function SessionList({ task, token }: { task: TaskProgress; token?: strin
         <div key={s.eventId} className="flex items-center gap-3 px-4 py-3">
           <SessionCheck eventId={s.eventId} taskId={task.id} done={!!s.done} token={token} />
           <span className="min-w-0 flex-1">
-            <span className={`block font-medium capitalize ${s.done ? "text-muted line-through" : ""}`}>
+            <span className={`block font-medium first-letter:uppercase ${s.done ? "text-muted line-through" : ""}`}>
               {relativeDay(s.date, today)}
               {s.start ? ` · ${s.start}` : ""}
             </span>
