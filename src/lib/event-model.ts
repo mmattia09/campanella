@@ -3,7 +3,7 @@
  * (classification, overlap layout, task progress). Safe for client code.
  */
 import type { Allocation, Meta, Task } from "./meta";
-import type { DateStr, TimeStr } from "./time";
+import { toRome, type DateStr, type TimeStr } from "./time";
 
 export type EventKind = "lezione" | "pausa" | "verifica" | "evento" | "supplenza" | "sessione" | "compito" | "blocco" | "altro";
 
@@ -91,6 +91,18 @@ export function replacedLessons(e: CalEvent, sameDay: CalEvent[]): CalEvent[] {
   return sameDay.filter(
     (l) => l.id !== e.id && l.kind === "lezione" && !l.allDay && l.date === e.date && l.startMin < e.endMin && l.endMin > e.startMin,
   );
+}
+
+/**
+ * `e` as seen on `day`: a timed event that crosses midnight covers, on each
+ * day it touches, only that day's part (`startMin`/`endMin` otherwise refer
+ * to its first day).
+ */
+export function onDay(e: CalEvent, day: DateStr): CalEvent {
+  if (e.allDay || (e.date === day && e.endDate === day)) return e;
+  const startMin = e.date < day ? 0 : e.startMin;
+  const endMin = e.endDate > day ? 24 * 60 : toRome(e.endISO).minutes;
+  return { ...e, startMin, endMin };
 }
 
 export function isPast(e: CalEvent, now: Date = new Date()): boolean {

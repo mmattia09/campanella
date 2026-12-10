@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Check, CircleHelp, X } from "lucide-react";
 import { eventColor, textOn } from "@/lib/colors";
-import { layoutDay, needsOutcome, type CalEvent } from "@/lib/event-model";
+import { layoutDay, needsOutcome, onDay, type CalEvent } from "@/lib/event-model";
 import type { DaySchedule } from "@/lib/schedule";
 import { formatDateShort, nowMinutesRome, todayRome, toMinutes, WEEKDAYS_SHORT, weekdayOf, type DateStr } from "@/lib/time";
 
@@ -91,8 +91,9 @@ type Column = { date: DateStr; events: CalEvent[]; schedule: DaySchedule };
 export function TimeGrid({ columns: all, calendarColor, compact = false }: { columns: Column[]; calendarColor: string; compact?: boolean }) {
   const now = useNow();
   // Breaks (ricreazione) are the gaps between periods already: drawing a
-  // 10-minute block only squeezes its text.
-  const columns = all.map((c) => ({ ...c, events: c.events.filter((e) => e.kind !== "pausa") }));
+  // 10-minute block only squeezes its text. Events across midnight show each
+  // day's part on that day.
+  const columns = all.map((c) => ({ ...c, events: c.events.filter((e) => e.kind !== "pausa").map((e) => onDay(e, c.date)) }));
   const { from, to } = range(columns);
   // Pixels per minute, as a CSS variable so the week view can grow on desktop.
   const px = (minutes: number, minus = 0) => `calc(${minutes} * var(--ppm)${minus ? ` - ${minus}px` : ""})`;
