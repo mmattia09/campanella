@@ -3,7 +3,7 @@
  * (classification, overlap layout, task progress). Safe for client code.
  */
 import type { Allocation, Meta, Task } from "./meta";
-import { toRome, type DateStr, type TimeStr } from "./time";
+import { fromMinutes, toRome, type DateStr, type TimeStr } from "./time";
 
 export type EventKind = "lezione" | "pausa" | "verifica" | "evento" | "supplenza" | "sessione" | "compito" | "blocco" | "altro";
 
@@ -85,12 +85,46 @@ export function replacesLessons(e: CalEvent): boolean {
   return (e.kind === "verifica" || e.kind === "supplenza") && !e.recurring && !e.allDay;
 }
 
-/** Lesson occurrences `e` overlaps on its day. */
-export function replacedLessons(e: CalEvent, sameDay: CalEvent[]): CalEvent[] {
-  if (!replacesLessons(e)) return [];
-  return sameDay.filter(
-    (l) => l.id !== e.id && l.kind === "lezione" && !l.allDay && l.date === e.date && l.startMin < e.endMin && l.endMin > e.startMin,
-  );
+/** Kinds that can take the place of lessons when the user says so (an outing, a competition…). */
+export function canReplaceLessons(e: CalEvent): boolean {
+  return (e.kind === "verifica" || e.kind === "supplenza" || e.kind === "evento" || e.kind === "altro") && !e.recurring && e.date === e.endDate;
+}
+
+/** What is left of a lesson occurrence once an event takes part of its time. */
+export type LessonCut = {
+  lesson: CalEvent;
+  /** The parts still taught: none (delete it), one (shorten it) or two (split it). */
+  keep: { start: TimeStr; end: TimeStr }[];
+  /** It carries tasks or sessions: left as it is rather than lose them. */
+  locked: boolean;
+};
+
+/** Leftovers shorter than this are dropped instead of kept as a lesson. */
+const MIN_LESSON_PIECE = 15;
+
+/** The lesson occurrences `e` overlaps on its day, each with the part `e` doesn't cover. */
+export function lessonCuts(e: CalEvent, sameDay: CalEvent[]): LessonCut[] {
+  if (!canReplaceLessons(e)) return [];
+  return sameDay
+    .filter((l) => l.id !== e.id && l.kind === "lezione" && !l.allDay && l.date === e.date && l.startMin < e.endMin && l.endMin > e.startMin)
+    .map((l) => ({
+      lesson: l,
+      keep: [
+        [l.startMin, Math.min(l.endMin, e.startMin)],
+        [Math.max(l.startMin, e.endMin), l.endMin],
+      ]
+        .filter(([a, b]) => b - a >= MIN_LESSON_PIECE)
+        .map(([a, b]) => ({ start: fromMinutes(a), end: fromMinutes(b) })),
+      locked: !!(l.meta?.tasks?.length || l.meta?.allocations?.length),
+    }));
+}
+
+/** "Storia 09:00–11:00: resta 10:00–11:00", for the confirmation and the outcome prompt. */
+export function describeCut(c: LessonCut): string {
+  const head = `${cleanTitle(c.lesson.title)} ${c.lesson.start}–${c.lesson.end}`;
+  if (c.locked) return `${head}: la lascio, ha dei compiti`;
+  if (!c.keep.length) return `${head}: eliminata`;
+  return `${head}: resta ${c.keep.map((k) => `${k.start}–${k.end}`).join(" e ")}`;
 }
 
 /**

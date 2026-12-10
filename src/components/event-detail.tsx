@@ -4,11 +4,11 @@ import { notFound } from "next/navigation";
 import { BookOpenCheck, CalendarPlus, ExternalLink, ListPlus, MoveRight, UserRoundCog } from "lucide-react";
 import { ChangeOutcomeButton, DeleteEventButton, SessionCheck } from "./event-actions";
 import { GoogleProblem } from "./google-problem";
-import { OutcomePrompt } from "./outcome-prompt";
+import { OutcomePrompt, ReplaceLessonsButton } from "./outcome-prompt";
 import { eventColor } from "@/lib/colors";
 import { Dot, ErrorNote } from "./ui";
 import { getCalendar, getSchedule } from "@/lib/config";
-import { needsOutcome, replacedLessons, replacesLessons, type EventKind } from "@/lib/event-model";
+import { describeCut, lessonCuts, needsOutcome, replacesLessons, type EventKind } from "@/lib/event-model";
 import { eventsOnDay, getEvent, listEvents } from "@/lib/events";
 import { load } from "@/lib/load";
 import { dayOf, periodsCovered } from "@/lib/schedule";
@@ -43,10 +43,9 @@ export async function EventDetail({ id }: { id: string }) {
   const day = dayOf(schedule, weekdayOf(e.date));
   const periods = e.meta?.periods ?? (e.allDay || !day.enabled ? [] : periodsCovered(day, e.startMin, e.endMin));
   const color = eventColor(e, getCalendar()?.color ?? "#7986cb");
-  const replaces =
-    needsOutcome(e) && replacesLessons(e)
-      ? replacedLessons(e, eventsOnDay(await listEvents(e.date, addDays(e.date, 1)).catch(() => []), e.date)).map((l) => `${l.title} (${l.start}–${l.end})`)
-      : [];
+  // Lessons this event overlaps, with what would be left of each.
+  const cuts = lessonCuts(e, eventsOnDay(await listEvents(e.date, addDays(e.date, 1)).catch(() => []), e.date));
+  const replaces = cuts.map(describeCut);
 
   // "Aggiungi in quest'ora": the same day and periods (or time), and the
   // lesson's subject, already filled in.
@@ -104,6 +103,12 @@ export async function EventDetail({ id }: { id: string }) {
             <ChangeOutcomeButton eventId={e.id} />
           </div>
         )
+      )}
+
+      {!needsOutcome(e) && cuts.some((c) => !c.locked) && (
+        <div className="card p-4">
+          <ReplaceLessonsButton eventId={e.id} lessons={replaces} />
+        </div>
       )}
 
       {!!e.meta?.moves?.length && (

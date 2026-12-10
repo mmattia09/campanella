@@ -49,8 +49,14 @@ an iPhone as a PWA.
   or **spostato** (pick the new slot and the event moves there, keeping a history
   of where it was). The answer is saved in the event. A timed test or
   substitution of its own takes the place of the lessons it overlaps: after a
-  confirmation, **sì** deletes those lesson occurrences (only that day's: the
-  series stays) and **no** deletes the test or substitution itself. A lesson
+  confirmation, **sì** gives its time back from those lesson occurrences (only
+  that day's: the series stays) and **no** deletes the test or substitution
+  itself. A lesson covered whole is deleted, one covered at the start or end is
+  shortened (a substitution 9:35–10:25 over a lesson 9:35–11:15 leaves
+  10:25–11:15), one covered in the middle is split in two; leftovers under 15
+  minutes go, and a lesson holding homework is left alone. Any other event
+  (an outing, a competition) does the same only when asked: **Sì, al posto
+  delle lezioni**, or **Al posto delle lezioni** on the event's page. A lesson
   occurrence renamed into a test in Google Calendar is left alone.
 - **Homework with estimated hours** — title, subject, due date and hours. Store it
   on its own all-day event on the due date, or attach it to an existing event
@@ -352,8 +358,8 @@ Where the brief left room, the simplest option won:
 - **No service worker.** iOS installs the PWA from the manifest alone, and the app
   is useless offline anyway (Google Calendar is the data).
 - **Deleting from the app** is limited to events Campanella created, plus what
-  "è successo?" removes after asking (the lesson occurrences a test replaced, or
-  a test or substitution that didn't happen); everything else is edited in
+  "è successo?" removes or shortens after asking (the lesson time a test,
+  substitution or outing took, or a test or substitution that didn't happen); everything else is edited in
   Google Calendar.
 
 ## Development
