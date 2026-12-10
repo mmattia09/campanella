@@ -13,7 +13,7 @@ export function TaskDetail({ task, schedule, subjects, token }: { task: TaskProg
         {task.subject && <p className="text-sm font-medium text-muted">{task.subject}</p>}
         <h1 className={`text-[26px] font-bold leading-tight tracking-tight ${task.complete ? "text-muted line-through" : ""}`}>{task.title}</h1>
         <p className="text-muted">
-          Per <span className="capitalize">{formatDateLong(task.dueDate)}</span>
+          Per {formatDateLong(task.dueDate)}
         </p>
         {!token ? (
           <Link href={`/evento/${encodeURIComponent(task.eventId)}`} className="text-sm text-accent underline">

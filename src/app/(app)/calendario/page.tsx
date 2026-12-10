@@ -42,7 +42,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   return (
     <div data-wide className="space-y-4">
       <div className="flex items-center gap-2 px-1">
-        <h1 className="min-w-0 flex-1 truncate text-[22px] font-bold capitalize tracking-tight">{title}</h1>
+        <h1 className="min-w-0 flex-1 truncate text-[22px] font-bold tracking-tight first-letter:uppercase">{title}</h1>
         <Link href={href(addDays(date, -step))} className="btn-secondary size-10 p-0" aria-label="Precedente">
           <ChevronLeft className="size-5" />
         </Link>

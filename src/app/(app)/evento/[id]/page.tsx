@@ -73,7 +73,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           {e.meta?.subject ? ` · ${e.meta.subject}` : ""}
         </p>
         <h1 className={`text-[26px] font-bold leading-tight tracking-tight ${e.meta?.outcome?.status === "no" ? "line-through opacity-60" : ""}`}>{e.title}</h1>
-        <p className="capitalize text-muted">
+        <p className="text-muted first-letter:uppercase">
           {formatDateLong(e.date)}
           {e.start ? ` · ${e.start}–${e.end}` : " · tutto il giorno"}
         </p>
