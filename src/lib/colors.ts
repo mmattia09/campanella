@@ -39,16 +39,29 @@ export const ROLE_LABELS: Record<keyof ColorRoles, string> = {
   compito: "Scadenze dei compiti",
 };
 
-/** Readable text colour on a filled event: dark on light colours such as Banana. */
-export function textOn(hex: string): string {
+const DARK_TEXT = "#1c1c1a";
+
+/** WCAG relative luminance of "#rrggbb". */
+export function luminance(hex: string): number | null {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return "#fff";
+  if (!m) return null;
   const n = parseInt(m[1], 16);
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => {
     const v = c / 255;
     return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
   });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? "#1c1c1a" : "#fff";
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * Readable text colour on a filled event: white or near-black, whichever
+ * contrasts more (dark on Banana, Salvia or Pavone; white on Pomodoro).
+ */
+export function textOn(hex: string): string {
+  const l = luminance(hex);
+  if (l === null) return "#fff";
+  const dark = luminance(DARK_TEXT)!;
+  return (l + 0.05) / (dark + 0.05) > 1.05 / (l + 0.05) ? DARK_TEXT : "#fff";
 }
 
 export function colorHex(colorId: string | null | undefined, fallback: string): string {
