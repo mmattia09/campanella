@@ -69,7 +69,7 @@ function EventBlock({ e, color, compact, ask, minutes }: { e: CalEvent; color: s
       }}
     >
       <span className={`flex items-start gap-1 font-semibold ${cancelled ? "line-through opacity-70" : ""}`}>
-        <span className={`${clamp} ${compact ? "break-words" : ""}`}>{e.title}</span>
+        <span className={`${clamp} ${compact ? "break-words hyphens-auto" : ""}`}>{e.title}</span>
         {!compact && <Outcome e={e} />}
         {!compact && sessionsDone ? <Check className="size-3.5 shrink-0" strokeWidth={3} /> : null}
       </span>
