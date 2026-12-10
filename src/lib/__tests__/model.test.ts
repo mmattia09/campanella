@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classify, cleanTitle, collectTasks, layoutDay, needsOutcome, replacedLessons, type CalEvent } from "../event-model";
+import { classify, cleanTitle, collectTasks, layoutDay, needsOutcome, onDay, replacedLessons, type CalEvent } from "../event-model";
 import { inferSchedule, periodsCovered, defaultSchedule } from "../schedule";
 
 function ev(p: Partial<CalEvent> & { id: string }): CalEvent {
@@ -143,5 +143,35 @@ describe("tests and substitutions over lessons", () => {
     const now = new Date("2026-12-03T12:00:00Z");
     expect(needsOutcome(ev({ id: "s", kind: "supplenza" }), now)).toBe(true);
     expect(needsOutcome(ev({ id: "e", kind: "evento" }), now)).toBe(false);
+  });
+});
+
+describe("onDay", () => {
+  // 22:00 on the 3rd to 02:00 on the 4th, Rome time (UTC+1 in December).
+  const night = ev({
+    id: "night",
+    date: "2026-12-03",
+    endDate: "2026-12-04",
+    start: "22:00",
+    end: "02:00",
+    startMin: 22 * 60,
+    endMin: 24 * 60,
+    startISO: "2026-12-03T21:00:00Z",
+    endISO: "2026-12-04T01:00:00Z",
+  });
+
+  it("keeps an event that starts and ends on the day as it is", () => {
+    const e = ev({ id: "a" });
+    expect(onDay(e, "2026-12-03")).toBe(e);
+  });
+
+  it("clips an event across midnight to each day's part", () => {
+    expect(onDay(night, "2026-12-03")).toMatchObject({ startMin: 22 * 60, endMin: 24 * 60 });
+    expect(onDay(night, "2026-12-04")).toMatchObject({ startMin: 0, endMin: 2 * 60 });
+  });
+
+  it("covers the whole of a day in the middle", () => {
+    const long = { ...night, endDate: "2026-12-05", endISO: "2026-12-05T01:00:00Z" };
+    expect(onDay(long, "2026-12-04")).toMatchObject({ startMin: 0, endMin: 24 * 60 });
   });
 });
