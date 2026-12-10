@@ -313,11 +313,7 @@ export function SessionPlanner({ task, schedule, token }: { task: TaskProgress; 
 
   function add() {
     exec(() =>
-      planSession(
-        { id: task.id, title: task.title, subject: task.subject },
-        blockId ? { mode: "block", eventId: blockId, hours } : { mode: "new", date, start, hours },
-        token,
-      ),
+      planSession(task.id, blockId ? { mode: "block", eventId: blockId, hours } : { mode: "new", date, start, hours }, token),
     () => setHours(0.5));
   }
 

@@ -276,16 +276,15 @@ const SessionSchema = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("block"), eventId: z.string().min(1), hours: z.number().positive().max(12) }),
 ]);
 
-export async function planSession(
-  task: { id: string; title: string; subject?: string },
-  target: z.infer<typeof SessionSchema>,
-  token?: string,
-): Promise<ActionResult> {
+export async function planSession(taskId: string, target: z.infer<typeof SessionSchema>, token?: string): Promise<ActionResult> {
   return run(async () => {
     const auth = await authorize(token);
-    await requireTaskAccess(auth, task.id);
+    await requireTaskAccess(auth, taskId);
     const t = SessionSchema.parse(target);
     if (t.mode === "new" && (!isDateStr(t.date) || !isTimeStr(t.start))) throw new Error("Giorno o ora non validi.");
+    // Title and subject come from the task itself, not from the browser.
+    const task = await loadTask(taskId);
+    if (!task) throw new Error("Compito non trovato.");
     await addSession(task, t);
     return null;
   });
