@@ -1,18 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { env } from "@/lib/env";
+import type { ApiScope } from "@/lib/api-scopes";
+import { checkBearer } from "@/lib/api-tokens";
 import { addInboxItem, listInbox, organizeUrl } from "@/lib/inbox";
-import { safeEqual } from "@/lib/session";
 import { isDateStr } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
-function authorized(req: NextRequest): NextResponse | null {
-  const token = env.apiToken;
-  if (!token) return NextResponse.json({ error: "api_disabled", message: "Imposta API_TOKEN per usare l'API." }, { status: 503 });
-  const header = req.headers.get("authorization") ?? "";
-  const given = header.replace(/^Bearer\s+/i, "").trim();
-  if (!given || !safeEqual(given, token)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+/** A token from Impostazioni → Token API, with the scope the method needs. */
+function authorized(req: NextRequest, scope: ApiScope): NextResponse | null {
+  const check = checkBearer(req.headers.get("authorization"), scope);
+  if (check === "invalid") return NextResponse.json({ error: "unauthorized", message: "Token mancante o revocato: creane uno in Impostazioni → Token API." }, { status: 401 });
+  if (check === "forbidden") return NextResponse.json({ error: "forbidden", message: `Il token non ha il permesso ${scope}.` }, { status: 403 });
   return null;
 }
 
@@ -31,7 +30,7 @@ const Body = z.object({
 });
 
 export async function POST(req: NextRequest) {
-  const denied = authorized(req);
+  const denied = authorized(req, "inbox:write");
   if (denied) return denied;
   let raw: unknown;
   const type = req.headers.get("content-type") ?? "";
@@ -56,7 +55,7 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
-  const denied = authorized(req);
+  const denied = authorized(req, "inbox:read");
   if (denied) return denied;
   return NextResponse.json({
     items: listInbox().map((i) => ({ id: i.id, title: i.title, subject: i.subject, due: i.due, hours: i.hours, url: organizeUrl(i), createdAt: i.created_at })),

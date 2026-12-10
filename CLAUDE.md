@@ -21,7 +21,8 @@ pnpm check        # all of the above, run before every push
 - **Source of truth is Google Calendar.** Never add tables for school data.
   SQLite (`src/lib/db.ts`, `node:sqlite`) holds only: `kv` (owner, chosen
   calendar, timetable, colours, WebAuthn user handle), `oauth` (single row of
-  tokens), `passkeys`, `inbox`.
+  tokens), `passkeys`, `api_tokens` (hashed, scoped bearer tokens for `/api/*`,
+  `src/lib/api-tokens.ts`), `inbox`.
 - **Event description block** (`src/lib/meta.ts`): app data is JSON between
   `--- campanella ---` and `--- /campanella ---`. Always go through
   `updateDescription`/`buildDescription`; never write a description by hand —

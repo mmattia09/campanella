@@ -26,16 +26,6 @@ export const env = {
   get googleConfigured() {
     return !!process.env.GOOGLE_CLIENT_ID && !!process.env.GOOGLE_CLIENT_SECRET;
   },
-  get apiToken() {
-    return process.env.API_TOKEN || null;
-  },
-  /**
-   * Bearer token for scripted backups. Separate from API_TOKEN: the backup holds
-   * the Google refresh token, so the Shortcut's token must not be able to fetch it.
-   */
-  get backupToken() {
-    return process.env.BACKUP_TOKEN || null;
-  },
   get secureCookies() {
     return (process.env.BASE_URL ?? "").startsWith("https://");
   },

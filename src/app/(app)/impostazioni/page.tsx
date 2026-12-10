@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { ChevronRight, Download } from "lucide-react";
 import { ColorSettings, CopyField, DisconnectButton } from "@/components/settings";
+import { ApiTokenManager } from "@/components/api-tokens";
 import { PasskeyManager } from "@/components/passkeys";
 import { PageHeader } from "@/components/ui";
 import { getCalendar, getColors, getSchedule } from "@/lib/config";
 import { env } from "@/lib/env";
+import { listTokens } from "@/lib/api-tokens";
 import { getOAuthRow, googleStatus } from "@/lib/google";
 import { listPasskeys } from "@/lib/passkeys";
 import { entryOf, exitOf } from "@/lib/schedule";
@@ -58,22 +60,21 @@ export default async function SettingsPage() {
       </section>
 
       <section id="api">
-        <h2 className="section-title">Comandi Rapidi</h2>
-        <div className="card space-y-3 p-4 text-sm">
-          {env.apiToken ? (
-            <>
-              <p>Manda un compito all&apos;inbox da iPhone con un Comando Rapido che fa una richiesta POST a:</p>
-              <CopyField value={`${env.baseUrl}/api/inbox`} />
-              <p className="text-muted">
-                Intestazione <code>Authorization: Bearer &lt;API_TOKEN&gt;</code>, corpo JSON con <code>title</code> e, se vuoi, <code>subject</code>, <code>due</code> (AAAA-MM-GG),{" "}
-                <code>notes</code>, <code>hours</code>. La risposta contiene <code>url</code>: aprilo per organizzare il compito. I passi completi sono nel README.
-              </p>
-            </>
-          ) : (
-            <p className="text-muted">
-              L&apos;API è spenta: imposta <code>API_TOKEN</code> nelle variabili d&apos;ambiente e riavvia.
+        <h2 className="section-title">Token API</h2>
+        <div className="card space-y-4 p-4 text-sm">
+          <p className="text-muted">
+            Per il Comando Rapido e gli script. Ogni token può fare solo quello che gli permetti; revocalo quando non serve più.
+          </p>
+          <ApiTokenManager tokens={listTokens()} />
+          <div className="space-y-2 border-t border-border pt-3">
+            <p>Comando Rapido: richiesta POST a</p>
+            <CopyField value={`${env.baseUrl}/api/inbox`} />
+            <p className="text-xs text-muted">
+              Intestazione <code>Authorization: Bearer &lt;token&gt;</code>, corpo JSON con <code>title</code> e, se vuoi, <code>subject</code>,{" "}
+              <code>due</code> (AAAA-MM-GG), <code>notes</code>, <code>hours</code>. La risposta contiene <code>url</code>: aprilo per organizzare il
+              compito. I passi completi sono nel README.
             </p>
-          )}
+          </div>
         </div>
       </section>
 
@@ -97,15 +98,8 @@ export default async function SettingsPage() {
             <Download className="size-4" /> Scarica backup
           </a>
           <p className="text-xs text-muted">
-            {env.backupToken ? (
-              <>
-                Per un backup automatico: <code>GET /api/backup</code> con <code>Authorization: Bearer &lt;BACKUP_TOKEN&gt;</code>.
-              </>
-            ) : (
-              <>
-                Per un backup automatico imposta <code>BACKUP_TOKEN</code> (diverso da <code>API_TOKEN</code>) e riavvia.
-              </>
-            )}
+            Per un backup automatico crea un <a href="#api" className="underline">token</a> con il permesso «Scaricare i backup» e chiama{" "}
+            <code>GET {env.baseUrl}/api/backup</code> con <code>Authorization: Bearer &lt;token&gt;</code>, per esempio ogni notte da cron.
           </p>
         </div>
       </section>
