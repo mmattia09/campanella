@@ -20,7 +20,7 @@ export default async function TasksPage() {
   if (!result.ok)
     return (
       <>
-        <PageHeader title="Compiti" action={action} />
+          <PageHeader title="Compiti" action={action} />
         <GoogleProblem failure={result} />
       </>
     );
@@ -30,8 +30,10 @@ export default async function TasksPage() {
   const toPlan = open.reduce((n, t) => n + t.remaining, 0);
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Compiti" subtitle={toPlan > 0 ? `${formatHours(toPlan)} ancora da assegnare` : open.length ? "Tutto pianificato" : undefined} action={action} />
+    <div data-wide className="space-y-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8 lg:gap-y-2 lg:space-y-0">
+      <div className="lg:col-span-2">
+        <PageHeader title="Compiti" subtitle={toPlan > 0 ? `${formatHours(toPlan)} ancora da assegnare` : open.length ? "Tutto pianificato" : undefined} action={action} />
+      </div>
       <section>
         <h2 className="section-title">Da fare</h2>
         {open.length === 0 ? (

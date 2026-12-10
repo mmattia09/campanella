@@ -90,66 +90,71 @@ export function QuickAdd({
   const color = GOOGLE_COLORS[colors[kind]]?.hex ?? "#888";
 
   return (
-    <form onSubmit={submit} className="space-y-4">
-      <div className="grid grid-cols-3 gap-2">
-        {(
-          [
-            ["verifica", "Verifica", BookOpenCheck],
-            ["supplenza", "Supplenza", UserRoundCog],
-            ["evento", "Evento", CalendarPlus],
-          ] as const
-        ).map(([k, label, Icon]) => (
-          <button
-            type="button"
-            key={k}
-            onClick={() => setKind(k)}
-            className={`card flex flex-col items-center justify-center gap-1 py-3 text-sm font-semibold sm:flex-row sm:gap-2 sm:text-base ${kind === k ? "" : "text-muted hover:bg-surface-2"}`}
-            style={kind === k ? { background: color, borderColor: color, color: textOn(color) } : undefined}
-          >
-            <Icon className="size-5" /> {label}
-          </button>
-        ))}
-      </div>
+    // Desktop: what (left) and when (right) side by side; phones keep one column in the same order.
+    <form data-wide onSubmit={submit} className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
+      <div className="space-y-4">
+        <div className="grid grid-cols-3 gap-2">
+          {(
+            [
+              ["verifica", "Verifica", BookOpenCheck],
+              ["supplenza", "Supplenza", UserRoundCog],
+              ["evento", "Evento", CalendarPlus],
+            ] as const
+          ).map(([k, label, Icon]) => (
+            <button
+              type="button"
+              key={k}
+              onClick={() => setKind(k)}
+              className={`card flex flex-col items-center justify-center gap-1 py-3 text-sm font-semibold sm:flex-row sm:gap-2 sm:text-base ${kind === k ? "" : "text-muted hover:bg-surface-2"}`}
+              style={kind === k ? { background: color, borderColor: color, color: textOn(color) } : undefined}
+            >
+              <Icon className="size-5" /> {label}
+            </button>
+          ))}
+        </div>
 
-      <div className="card space-y-3 p-4">
-        {kind !== "evento" && (
+        <div className="card space-y-3 p-4">
+          {kind !== "evento" && (
+            <label className="block">
+              <span className="label">Materia</span>
+              <input className="input" list="materie" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="es. Matematica" autoCapitalize="words" />
+              <datalist id="materie">
+                {subjects.map((s) => (
+                  <option key={s} value={s} />
+                ))}
+              </datalist>
+            </label>
+          )}
           <label className="block">
-            <span className="label">Materia</span>
-            <input className="input" list="materie" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="es. Matematica" autoCapitalize="words" />
-            <datalist id="materie">
-              {subjects.map((s) => (
-                <option key={s} value={s} />
-              ))}
-            </datalist>
+            <span className="label">Titolo{kind !== "evento" ? " (facoltativo)" : ""}</span>
+            <input
+              className="input"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder={kind === "evento" ? "es. Assemblea d'istituto" : defaultTitle(kind, subject.trim()) || "es. Verifica sulle derivate"}
+              enterKeyHint="next"
+            />
           </label>
-        )}
-        <label className="block">
-          <span className="label">Titolo{kind !== "evento" ? " (facoltativo)" : ""}</span>
-          <input
-            className="input"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder={kind === "evento" ? "es. Assemblea d'istituto" : defaultTitle(kind, subject.trim()) || "es. Verifica sulle derivate"}
-            enterKeyHint="next"
-          />
-        </label>
+        </div>
       </div>
 
-      <div className="card p-4">
-        <SlotPicker schedule={schedule} value={slot} onChange={setSlot} />
-      </div>
+      <div className="space-y-4">
+        <div className="card p-4">
+          <SlotPicker schedule={schedule} value={slot} onChange={setSlot} />
+        </div>
 
-      <div className="card p-4">
-        <label className="block">
-          <span className="label">Note (finiscono nella descrizione dell&apos;evento)</span>
-          <textarea className="input min-h-20" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Argomenti, cosa portare…" />
-        </label>
-      </div>
+        <div className="card p-4">
+          <label className="block">
+            <span className="label">Note (finiscono nella descrizione dell&apos;evento)</span>
+            <textarea className="input min-h-20" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Argomenti, cosa portare…" />
+          </label>
+        </div>
 
-      <ErrorNote error={error} reconnect={reconnect} />
-      <button type="submit" className="btn-primary w-full py-3.5 text-base" disabled={pending}>
-        {pending && <Spinner />} Aggiungi al calendario
-      </button>
+        <ErrorNote error={error} reconnect={reconnect} />
+        <button type="submit" className="btn-primary w-full py-3.5 text-base" disabled={pending}>
+          {pending && <Spinner />} Aggiungi al calendario
+        </button>
+      </div>
     </form>
   );
 }
