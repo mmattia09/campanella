@@ -104,7 +104,7 @@ describe("calendar conventions", () => {
     expect(kindOf("[ ricreazione ]", { recurring: true })).toBe("pausa");
     expect(kindOf("[ homework ]", { recurring: true })).toBe("blocco");
     expect(kindOf(" [ study ]")).toBe("blocco");
-    expect(kindOf("verifica lab. sistemi e reti", { recurring: true })).toBe("verifica");
+    expect(kindOf("verifica lab. di fisica", { recurring: true })).toBe("verifica");
     expect(kindOf("prova b")).toBe("verifica");
     expect(kindOf("interrogazione storia")).toBe("verifica");
     expect(kindOf("rassegna")).toBe("altro");
