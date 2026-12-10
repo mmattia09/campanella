@@ -11,7 +11,7 @@ import { googleStatus } from "@/lib/google";
 import { countInbox } from "@/lib/inbox";
 import { requireUser } from "@/lib/session";
 
-export default async function AppLayout({ children }: { children: React.ReactNode }) {
+export default async function AppLayout({ children, drawer }: { children: React.ReactNode; drawer: React.ReactNode }) {
   await requireUser();
   const status = googleStatus();
   const path = (await headers()).get("x-pathname") ?? "";
@@ -48,6 +48,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <main className="px-4">{children}</main>
       </div>
       <AppNav inboxCount={countInbox()} />
+      {drawer}
       {calendar && status === "ok" && (
         <Suspense>
           <CalendarSync version={eventsVersion()} />

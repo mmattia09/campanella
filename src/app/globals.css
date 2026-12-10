@@ -110,3 +110,30 @@ textarea {
 @utility section-title {
   @apply mb-2 px-1 text-[13px] font-semibold uppercase tracking-wide text-muted;
 }
+
+/* Event drawer (components/drawer.tsx). */
+@keyframes drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes drawer-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [role="dialog"] * {
+    animation-duration: 1ms !important;
+  }
+}
