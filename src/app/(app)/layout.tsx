@@ -21,8 +21,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="pt-safe min-h-dvh pb-28 lg:pb-12 lg:pl-60">
       <SideNav inboxCount={countInbox()} calendarName={calendar?.name ?? "Nessun calendario"} />
-      {/* Narrow pages by default; a page with a [data-wide] element gets a desktop's width. */}
-      <div className="mx-auto max-w-xl lg:max-w-2xl lg:px-6 lg:pt-8 lg:has-[[data-wide]]:max-w-6xl">
+      {/* Narrow pages by default; [data-wide] gets a desktop's width, [data-full] all of it. */}
+      <div className="mx-auto max-w-xl lg:max-w-3xl lg:px-8 lg:pt-8 lg:has-[[data-wide]]:max-w-7xl lg:has-[[data-full]]:max-w-none">
         <div className="flex items-center justify-between px-4 pb-1 pt-3 lg:hidden">
           <Link href="/" className="flex items-center gap-2 text-sm font-semibold text-muted">
             <span className="flex size-6 items-center justify-center rounded-md bg-accent text-accent-text">

@@ -95,7 +95,18 @@ type Column = { date: DateStr; events: CalEvent[]; schedule: DaySchedule };
  * their number; events overlapping each other (a test over a lesson) are laid
  * out side by side.
  */
-export function TimeGrid({ columns: all, calendarColor, compact = false }: { columns: Column[]; calendarColor: string; compact?: boolean }) {
+export function TimeGrid({
+  columns: all,
+  calendarColor,
+  compact = false,
+  fill = false,
+}: {
+  columns: Column[];
+  calendarColor: string;
+  compact?: boolean;
+  /** On desktop, stretch the day to the window's height (the calendar page). */
+  fill?: boolean;
+}) {
   const now = useNow();
   // Breaks (ricreazione) are the gaps between periods already: drawing a
   // 10-minute block only squeezes its text. Events across midnight show each
@@ -110,7 +121,10 @@ export function TimeGrid({ columns: all, calendarColor, compact = false }: { col
   const multi = columns.length > 1;
 
   return (
-    <div className={compact ? "[--ppm:0.8px] lg:[--ppm:1.1px]" : "[--ppm:1.15px]"}>
+    <div
+      className={`${compact ? "[--ppm:0.8px] lg:[--ppm:1.1px]" : "[--ppm:1.15px]"} ${fill ? "lg:[--ppm:max(0.9px,calc((100dvh_-_15rem)/var(--range)))]" : ""}`}
+      style={{ "--range": to - from } as React.CSSProperties}
+    >
       {multi && (
         <div className="sticky top-0 z-10 ml-9 flex bg-bg/95 pb-1 backdrop-blur">
           {columns.map((c) => {
