@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import type { calendar_v3 } from "@googleapis/calendar";
 import { getCalendar, getColors } from "./config";
-import { GoogleError, googleStatus, SetupError, withGoogle } from "./google";
+import { GoogleError, googleStatus, NotFoundError, SetupError, withGoogle } from "./google";
 import { parseDescription, updateDescription, userTextPlain, buildDescription, type Meta } from "./meta";
 import { addDays, APP_TZ, diffDays, fromRome, localDateTime, todayRome, toRome, type DateStr, type TimeStr } from "./time";
 import { classify, cleanTitle, type CalEvent } from "./event-model";
@@ -213,7 +213,7 @@ export async function fetchEvent(eventId: string): Promise<CalEvent> {
   return withGoogle(async (api) => {
     const res = await api.events.get({ calendarId: id, eventId, timeZone: APP_TZ });
     const n = normalize(res.data);
-    if (!n) throw new GoogleError("Questo evento è stato cancellato.");
+    if (!n) throw new NotFoundError("Questo evento è stato cancellato.");
     return n;
   });
 }
@@ -284,7 +284,7 @@ export async function updateMeta(eventId: string, fn: (meta: Meta, ev: CalEvent)
   return withGoogle(async (api) => {
     const current = await api.events.get({ calendarId: id, eventId });
     const ev = normalize(current.data);
-    if (!ev) throw new GoogleError("Questo evento è stato cancellato.");
+    if (!ev) throw new NotFoundError("Questo evento è stato cancellato.");
     const description = updateDescription(current.data.description, (m) => fn(m, ev));
     const res = await api.events.patch({ calendarId: id, eventId, requestBody: { description } });
     const updated = normalize(res.data)!;

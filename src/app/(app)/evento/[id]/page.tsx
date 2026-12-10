@@ -33,7 +33,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const result = await load(() => getEvent(decodeURIComponent(id)));
   if (!result.ok) {
-    if (result.message.includes("non trovato")) notFound();
+    if (result.notFound) notFound();
     return <GoogleProblem failure={result} />;
   }
   const e = result.data;

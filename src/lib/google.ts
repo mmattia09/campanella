@@ -36,6 +36,14 @@ export class GoogleError extends Error {
   }
 }
 
+/** The event (or calendar) doesn't exist, or was deleted. */
+export class NotFoundError extends GoogleError {
+  constructor(message = "Evento o calendario non trovato su Google Calendar.") {
+    super(message);
+    this.name = "NotFoundError";
+  }
+}
+
 type OAuthRow = {
   email: string;
   name: string | null;
@@ -142,7 +150,7 @@ export async function withGoogle<T>(fn: (api: calendar_v3.Calendar) => Promise<T
       markInvalid();
       throw new ReconnectError("Mancano i permessi sul calendario: ricollega l'account e accetta tutte le autorizzazioni.");
     }
-    if (status === 404) throw new GoogleError("Evento o calendario non trovato su Google Calendar.");
+    if (status === 404 || status === 410) throw new NotFoundError();
     if (status === 403 || status === 429) throw new GoogleError("Google Calendar sta limitando le richieste: riprova tra poco.");
     if (status && status >= 500) throw new GoogleError("Google Calendar non risponde in questo momento: riprova tra poco.");
     if (!status) throw new GoogleError("Impossibile raggiungere Google Calendar: controlla la connessione e riprova.");
