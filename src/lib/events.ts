@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import type { calendar_v3 } from "@googleapis/calendar";
 import { getCalendar, getColors } from "./config";
-import { GoogleError, SetupError, withGoogle } from "./google";
+import { GoogleError, googleStatus, SetupError, withGoogle } from "./google";
 import { parseDescription, updateDescription, userTextPlain, buildDescription, type Meta } from "./meta";
 import { addDays, APP_TZ, diffDays, fromRome, localDateTime, todayRome, toRome, type DateStr, type TimeStr } from "./time";
 import { classify, cleanTitle, type CalEvent } from "./event-model";
@@ -114,9 +114,20 @@ declare global {
 
 const byStart = (a: CalEvent, b: CalEvent) => a.startISO.localeCompare(b.startISO) || a.id.localeCompare(b.id);
 
+/**
+ * The snapshot, while it belongs to the chosen calendar and Google is still
+ * connected: with the account disconnected or revoked, pages must say so
+ * rather than keep showing the last copy.
+ */
 function snapshot(): Snapshot | undefined {
   const s = globalThis.__campanellaEvents;
-  return s && s.calendarId === getCalendar()?.id ? s : undefined;
+  return s && s.calendarId === getCalendar()?.id && googleStatus() === "ok" ? s : undefined;
+}
+
+/** Forget the snapshot, e.g. when Google is disconnected. */
+export function forgetEvents() {
+  globalThis.__campanellaEvents = undefined;
+  bump();
 }
 
 function bump() {
