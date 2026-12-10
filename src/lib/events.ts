@@ -109,6 +109,7 @@ declare global {
   var __campanellaEvents: Snapshot | undefined;
   var __campanellaSync: Promise<boolean> | undefined;
   var __campanellaEventsVersion: number | undefined;
+  var __campanellaEventsEdits: number | undefined;
 }
 
 const byStart = (a: CalEvent, b: CalEvent) => a.startISO.localeCompare(b.startISO) || a.id.localeCompare(b.id);
@@ -139,7 +140,12 @@ export async function syncEvents(force = false): Promise<boolean> {
     const from = addDays(today, -WINDOW.back);
     const to = addDays(today, WINDOW.ahead);
     const id = calendarId();
+    const edits = globalThis.__campanellaEventsEdits ?? 0;
     const events = (await listRaw(from, to)).sort(byStart);
+    // The app changed an event while the list was in flight: the list may
+    // predate that change, so keep the snapshot (syncedAt stays old, and the
+    // next sync fetches again) rather than undo it.
+    if ((globalThis.__campanellaEventsEdits ?? 0) !== edits) return false;
     const before = snapshot();
     const changed = !before || before.from !== from || JSON.stringify(before.events) !== JSON.stringify(events);
     globalThis.__campanellaEvents = { calendarId: id, from, to, events, syncedAt: Date.now() };
@@ -156,6 +162,7 @@ export async function syncEvents(force = false): Promise<boolean> {
 
 /** Keep the snapshot in step with a change the app just made. */
 function cachePut(ev: CalEvent) {
+  globalThis.__campanellaEventsEdits = (globalThis.__campanellaEventsEdits ?? 0) + 1;
   const s = snapshot();
   if (!s) return;
   const events = s.events.filter((e) => e.id !== ev.id);
@@ -165,6 +172,7 @@ function cachePut(ev: CalEvent) {
 }
 
 function cacheDrop(eventId: string) {
+  globalThis.__campanellaEventsEdits = (globalThis.__campanellaEventsEdits ?? 0) + 1;
   const s = snapshot();
   if (!s) return;
   s.events = s.events.filter((e) => e.id !== eventId);
