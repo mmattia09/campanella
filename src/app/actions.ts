@@ -118,9 +118,9 @@ function resolveSlot(slot: SlotInput): { date: string; start?: string; end?: str
 
 const QuickAddSchema = z.object({
   kind: z.enum(["verifica", "evento", "supplenza"]),
-  title: z.string().trim().min(1, "Scrivi un titolo.").max(200),
-  subject: z.string().trim().max(80).optional(),
-  notes: z.string().max(4000).optional(),
+  title: z.string().trim().min(1, "Scrivi un titolo.").max(200, "Il titolo è troppo lungo (al massimo 200 caratteri)."),
+  subject: z.string().trim().max(80, "La materia è troppo lunga (al massimo 80 caratteri).").optional(),
+  notes: z.string().max(4000, "Le note sono troppo lunghe (al massimo 4000 caratteri).").optional(),
   slot: SlotSchema,
 });
 
@@ -219,11 +219,11 @@ export async function removeEvent(eventId: string): Promise<ActionResult> {
 /* ----------------------------------------------------------------- tasks */
 
 const TaskFieldsSchema = z.object({
-  title: z.string().trim().min(1, "Scrivi un titolo.").max(200),
-  subject: z.string().trim().max(80).optional(),
+  title: z.string().trim().min(1, "Scrivi un titolo.").max(200, "Il titolo è troppo lungo (al massimo 200 caratteri)."),
+  subject: z.string().trim().max(80, "La materia è troppo lunga (al massimo 80 caratteri).").optional(),
   due: z.string().optional(),
   hours: z.number().min(0).max(100),
-  notes: z.string().max(4000).optional(),
+  notes: z.string().max(4000, "Le note sono troppo lunghe (al massimo 4000 caratteri).").optional(),
 });
 export type TaskFields = z.infer<typeof TaskFieldsSchema>;
 
