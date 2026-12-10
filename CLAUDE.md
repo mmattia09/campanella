@@ -35,7 +35,11 @@ pnpm check        # all of the above, run before every push
   (Italian user-facing message). `SetupError` = no calendar chosen.
 - `src/lib/events.ts` — Calendar CRUD, `normalize()` to `CalEvent`. Mutations
   read-modify-write with `fetchEvent` (uncached); `getEvent`/`listEvents` are
-  React-`cache`d per request.
+  React-`cache`d per request and read an in-memory snapshot of a window around
+  today (`syncEvents`, refreshed by `CalendarSync` after navigations and by
+  "Aggiorna"; mutations update it via `cachePut`/`cacheDrop`). The snapshot is
+  used only while Google is connected. `NotFoundError` (a `GoogleError`) = event
+  deleted; `Failure.notFound` lets pages answer 404.
 - `src/lib/event-model.ts` — client-safe types and pure logic: `classify`,
   `layoutDay` (side-by-side columns), `collectTasks` (progress), `needsOutcome`.
 - `src/lib/tasks.ts` — tasks (`meta.tasks` on an event) and sessions
