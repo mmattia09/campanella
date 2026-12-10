@@ -151,6 +151,8 @@ export function buildDescription(text: string, meta: Meta | null): string {
   const userText = text.replace(/\s+$/, "");
   if (!meta || isEmpty(meta)) return userText;
   const clean = MetaSchema.parse({ ...meta, v: 1 });
+  // An emptied list (the last task deleted) is the same as none.
+  for (const k of ["periods", "moves", "tasks", "allocations"] as const) if (clean[k]?.length === 0) delete clean[k];
   const block = `${BLOCK_START}\n${JSON.stringify(clean)}\n${BLOCK_END}`;
   return userText ? `${userText}\n\n${block}` : block;
 }

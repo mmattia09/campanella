@@ -43,4 +43,10 @@ describe("description block", () => {
     const desc = buildDescription("solo testo", { v: 1, kind: "evento" });
     expect(updateDescription(desc, () => null)).toBe("solo testo");
   });
+
+  it("leaves emptied lists out of the block", () => {
+    const desc = buildDescription("", { v: 1, kind: "verifica", tasks: [], allocations: [] });
+    expect(desc).not.toContain("tasks");
+    expect(parseDescription(desc).meta).toEqual({ v: 1, kind: "verifica" });
+  });
 });

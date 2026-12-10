@@ -134,7 +134,7 @@ export function TimeGrid({ columns: all, calendarColor, compact = false }: { col
                     <Link
                       key={e.id}
                       href={`/evento/${encodeURIComponent(e.id)}`}
-                      className={`truncate rounded-md px-1.5 py-1 font-medium text-white ${compact ? "text-[10px]" : "text-[13px]"} ${e.meta?.tasks?.every((t) => t.done) ? "line-through opacity-60" : ""}`}
+                      className={`truncate rounded-md px-1.5 py-1 font-medium text-white ${compact ? "text-[10px]" : "text-[13px]"} ${e.meta?.tasks?.length && e.meta.tasks.every((t) => t.done) ? "line-through opacity-60" : ""}`}
                       style={{ background: color, color: textOn(color) }}
                     >
                       {e.title}
