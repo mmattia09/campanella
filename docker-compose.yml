@@ -12,8 +12,9 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?set GOOGLE_CLIENT_SECRET}
       AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET (openssl rand -base64 32)}
       BASE_URL: ${BASE_URL:?set BASE_URL, e.g. https://campanella.example.com}
+      # Deprecated: API tokens are made in Impostazioni → Token API. A value set
+      # here is imported there once (same token), then the line can go.
       API_TOKEN: ${API_TOKEN:-}
-      BACKUP_TOKEN: ${BACKUP_TOKEN:-}
       DATABASE_PATH: /data/campanella.db
       TZ: Europe/Rome
     ports:

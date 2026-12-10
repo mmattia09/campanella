@@ -150,7 +150,6 @@ curl -o .env https://raw.githubusercontent.com/mmattia09/campanella/main/.env.ex
 #   GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET → from the steps above
 #   AUTH_SECRET → openssl rand -base64 32
 #   BASE_URL    → the address you open the app at
-#   API_TOKEN   → openssl rand -hex 32 (for iOS Shortcuts)
 docker compose up -d
 ```
 
@@ -160,8 +159,8 @@ docker compose up -d
 [`docker-compose.yml`](docker-compose.yml) in the *Web editor* or choose
 *Repository* with `https://github.com/mmattia09/campanella` and compose path
 `docker-compose.yml`. Under *Environment variables* add `GOOGLE_CLIENT_ID`,
-`GOOGLE_CLIENT_SECRET`, `AUTH_SECRET`, `BASE_URL` and `API_TOKEN` (optional:
-`BACKUP_TOKEN`, `APP_PORT`, `CAMPANELLA_TAG`), then *Deploy the stack*. The deploy stops with a
+`GOOGLE_CLIENT_SECRET`, `AUTH_SECRET` and `BASE_URL` (optional: `APP_PORT`,
+`CAMPANELLA_TAG`), then *Deploy the stack*. The deploy stops with a
 clear message if a required one is missing. The data lives in the
 `campanella_campanella-data` volume; *Pull and redeploy* updates the image.
 
@@ -183,8 +182,7 @@ a release, set `CAMPANELLA_TAG=0.1.0`.
 | `GOOGLE_CLIENT_SECRET` | OAuth client secret.                                                          |
 | `AUTH_SECRET`          | Signs the session cookie; ≥ 32 characters (`openssl rand -base64 32`).        |
 | `BASE_URL`             | Public URL, no trailing slash. Redirect URI is `BASE_URL/api/auth/callback`. Cookies are `Secure` when it is `https://`. |
-| `API_TOKEN`            | Bearer token for `/api/inbox`. Empty disables the API.                        |
-| `BACKUP_TOKEN`         | Bearer token for `/api/backup`, different from `API_TOKEN`. Empty: only the signed-in owner can download backups. |
+| `API_TOKEN`            | Deprecated. Imported once into **Impostazioni → Token API** (same value, inbox scopes); remove it afterwards. |
 | `DATABASE_PATH`        | SQLite file (image default `/data/campanella.db`, on the `/data` volume).     |
 | `TZ`                   | Process time zone for logs (`Europe/Rome`). Dates are always computed in Europe/Rome regardless. |
 | `APP_PORT`             | Compose only: host port (default `3000`).                                     |
@@ -212,19 +210,18 @@ app shows the *Ricollega* banner.
 
 ### Backups
 
-The database holds the OAuth tokens, passkeys, settings and inbox. Your school
+The database holds the OAuth tokens, passkeys, API tokens (hashed), settings and inbox. Your school
 data is in Google Calendar and needs nothing from Campanella to survive.
 
 - **Download** a consistent snapshot from **Impostazioni → Backup**, or from a
   script (e.g. a nightly cron job):
 
   ```bash
-  curl -fsS -H "Authorization: Bearer $BACKUP_TOKEN" -o "campanella-$(date +%F).db" https://campanella.example.com/api/backup
+  curl -fsS -H "Authorization: Bearer $TOKEN" -o "campanella-$(date +%F).db" https://campanella.example.com/api/backup
   ```
 
-  Scripts need `BACKUP_TOKEN`, a token of its own: the Shortcut's `API_TOKEN`
-  can't download backups. The file contains your Google refresh token: keep it
-  somewhere private.
+  `$TOKEN` is a token with the *Scaricare i backup* scope (see [API tokens](#api-tokens)).
+  The file contains your Google refresh token: keep it somewhere private.
 - **Restore**: stop the container, copy the file into the volume as
   `campanella.db` (removing any `campanella.db-wal`/`-shm` next to it), start it
   again. With the same `AUTH_SECRET` and `BASE_URL`, sessions and passkeys keep working.
@@ -252,7 +249,8 @@ Create a shortcut, e.g. *Nuovo compito*:
 3. **Ottieni contenuto dell'URL** (*Get Contents of URL*):
    - URL: `https://campanella.example.com/api/inbox`
    - Metodo: **POST**
-   - Intestazioni: `Authorization` = `Bearer <API_TOKEN>`
+   - Intestazioni: `Authorization` = `Bearer <token>`, a token with the
+     *Aggiungere all'inbox* scope
    - Corpo richiesta: **JSON** with the fields `title` (the first input) and,
      optionally, `subject`, `due`, `notes`, `hours` (number or text like `1,5`).
 4. **Ottieni valore del dizionario** (*Get Dictionary Value*) — key `url` from the
@@ -264,11 +262,28 @@ fine: the link carries a 256-bit random token that only grants access to that on
 inbox item and the task created from it. It keeps working afterwards, to plan
 the sessions, and is purged 30 days after the task is organised.
 
+### API tokens
+
+Create them in **Impostazioni → Token API**: a name and the scopes it may use.
+The token (`cmp_…`) is shown once; only a SHA-256 of it is stored, with when it
+was last used. Revoke it there when a phone or script no longer needs it.
+
+| Scope         | In the app               | Allows                                  |
+| ------------- | ------------------------ | --------------------------------------- |
+| `inbox:write` | Aggiungere all'inbox     | `POST /api/inbox` (the Shortcut)         |
+| `inbox:read`  | Leggere l'inbox          | `GET /api/inbox`, with each item's organise link |
+| `backup`      | Scaricare i backup       | `GET /api/backup`: the database, Google refresh token included |
+
+Give the Shortcut only `inbox:write`, and a backup script only `backup`.
+An `API_TOKEN` still set in the environment from older versions is imported once
+as a token with `inbox:write` and `inbox:read`, so an existing Shortcut keeps
+working; revoke it or remove the variable when you have replaced it.
+
 ### API
 
 ```bash
 curl -X POST https://campanella.example.com/api/inbox \
-  -H "Authorization: Bearer $API_TOKEN" \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"title":"Esercizi pag. 112","subject":"Matematica","due":"2026-12-10","hours":1.5}'
 ```
@@ -285,11 +300,11 @@ curl -X POST https://campanella.example.com/api/inbox \
 | ------------------ | -------------------------------------------------------------- |
 | `POST /api/inbox`  | Add an item (`title` required; `subject`, `due` `YYYY-MM-DD`, `notes`, `hours`). JSON or form body. `201` with `url`. |
 | `GET /api/inbox`   | List items not yet organised, each with its `url`.             |
-| `GET /api/backup`  | The SQLite database (see [Backups](#backups)). Bearer token or the owner's session. |
+| `GET /api/backup`  | The SQLite database (see [Backups](#backups)). Token with `backup`, or the owner's session. |
 | `GET /api/health`  | `{"ok":true}` when the database answers (used by the Docker healthcheck). |
 
-Errors: `401 unauthorized`, `400 bad_request` with `issues`, `503 api_disabled`
-when `API_TOKEN` is not set.
+Errors: `401 unauthorized` (missing or revoked token), `403 forbidden` (the
+token lacks the scope), `400 bad_request` with `issues`.
 
 ## Decisions
 

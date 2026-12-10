@@ -1,20 +1,22 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { backupBytes } from "@/lib/db";
-import { env } from "@/lib/env";
-import { getUser, safeEqual } from "@/lib/session";
+import { checkBearer } from "@/lib/api-tokens";
+import { getUser } from "@/lib/session";
 import { todayRome } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Download the SQLite database: Google tokens, passkeys, settings and inbox.
- * The signed-in owner, or a script with `Authorization: Bearer <BACKUP_TOKEN>`
- * (never API_TOKEN, which a Shortcut on the phone carries).
+ * The signed-in owner, or a script whose token has the `backup` scope.
  */
 export async function GET(req: NextRequest) {
-  const bearer = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
-  const byToken = !!env.backupToken && !!bearer && safeEqual(bearer, env.backupToken);
-  if (!byToken && !(await getUser())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const auth = req.headers.get("authorization");
+  if (auth) {
+    const check = checkBearer(auth, "backup");
+    if (check === "invalid") return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+    if (check === "forbidden") return NextResponse.json({ error: "forbidden", message: "Il token non ha il permesso backup." }, { status: 403 });
+  } else if (!(await getUser())) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   try {
     const bytes = backupBytes();
     return new NextResponse(new Uint8Array(bytes), {
