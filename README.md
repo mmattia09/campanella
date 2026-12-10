@@ -161,7 +161,7 @@ docker compose up -d
 *Repository* with `https://github.com/mmattia09/campanella` and compose path
 `docker-compose.yml`. Under *Environment variables* add `GOOGLE_CLIENT_ID`,
 `GOOGLE_CLIENT_SECRET`, `AUTH_SECRET`, `BASE_URL` and `API_TOKEN` (optional:
-`APP_PORT`, `CAMPANELLA_TAG`), then *Deploy the stack*. The deploy stops with a
+`BACKUP_TOKEN`, `APP_PORT`, `CAMPANELLA_TAG`), then *Deploy the stack*. The deploy stops with a
 clear message if a required one is missing. The data lives in the
 `campanella_campanella-data` volume; *Pull and redeploy* updates the image.
 
@@ -184,6 +184,7 @@ a release, set `CAMPANELLA_TAG=0.1.0`.
 | `AUTH_SECRET`          | Signs the session cookie; ≥ 32 characters (`openssl rand -base64 32`).        |
 | `BASE_URL`             | Public URL, no trailing slash. Redirect URI is `BASE_URL/api/auth/callback`. Cookies are `Secure` when it is `https://`. |
 | `API_TOKEN`            | Bearer token for `/api/inbox`. Empty disables the API.                        |
+| `BACKUP_TOKEN`         | Bearer token for `/api/backup`, different from `API_TOKEN`. Empty: only the signed-in owner can download backups. |
 | `DATABASE_PATH`        | SQLite file (image default `/data/campanella.db`, on the `/data` volume).     |
 | `TZ`                   | Process time zone for logs (`Europe/Rome`). Dates are always computed in Europe/Rome regardless. |
 | `APP_PORT`             | Compose only: host port (default `3000`).                                     |
@@ -218,10 +219,12 @@ data is in Google Calendar and needs nothing from Campanella to survive.
   script (e.g. a nightly cron job):
 
   ```bash
-  curl -fsS -H "Authorization: Bearer $API_TOKEN" -o "campanella-$(date +%F).db" https://campanella.example.com/api/backup
+  curl -fsS -H "Authorization: Bearer $BACKUP_TOKEN" -o "campanella-$(date +%F).db" https://campanella.example.com/api/backup
   ```
 
-  The file contains your Google refresh token: keep it somewhere private.
+  Scripts need `BACKUP_TOKEN`, a token of its own: the Shortcut's `API_TOKEN`
+  can't download backups. The file contains your Google refresh token: keep it
+  somewhere private.
 - **Restore**: stop the container, copy the file into the volume as
   `campanella.db` (removing any `campanella.db-wal`/`-shm` next to it), start it
   again. With the same `AUTH_SECRET` and `BASE_URL`, sessions and passkeys keep working.
