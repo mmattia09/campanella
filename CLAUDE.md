@@ -55,6 +55,14 @@ pnpm check        # all of the above, run before every push
 - Pages in `src/app/(app)` require the session (layout calls `requireUser`);
   `src/proxy.ts` only does a cheap cookie-presence redirect. Public:
   `/login`, `/organizza/[token]`, `/api/*` (own auth).
+- Detail and add pages (`/evento/[id]`, `/aggiungi`, `/compiti/[id]`,
+  `/compiti/nuovo`, `/inbox/[id]`, `/impostazioni/{orario,calendario}`) open in
+  the side drawer when reached from inside the app: `@drawer/(.)…` re-exports
+  the page, `DrawerShell` (`src/components/drawer.tsx`) shows it. Loaded
+  directly they are full pages. Code that finishes on such a page leaves with
+  `useLeave()` (closes the drawer, or navigates on a full page).
+- `scripts/fake-calendar.mjs` + `GOOGLE_API_ROOT`: a fake Calendar API with
+  made-up data for local testing (see README → Development).
 - Pages load Google data with `load()` and render `<GoogleProblem>` on failure —
   don't throw from server components (production hides error messages).
 

@@ -370,6 +370,18 @@ cp .env.example .env.local   # add a localhost redirect URI to the OAuth client
 pnpm dev                     # http://localhost:3000
 ```
 
+Without a Google account, run against a fake calendar of made-up lessons,
+tests and tasks around today (in memory, reset on restart):
+
+```bash
+node scripts/fake-calendar.mjs --seed-db ./data/dev.db   # owner, calendar and a fake token
+node scripts/fake-calendar.mjs &                          # http://localhost:4010
+DATABASE_PATH=./data/dev.db GOOGLE_API_ROOT=http://localhost:4010/ pnpm dev
+```
+
+Sign in with a passkey, or make a session cookie for `owner@example.com`.
+`GOOGLE_API_ROOT` is for development only.
+
 Before pushing, make sure these pass — CI runs the same checks:
 
 ```bash

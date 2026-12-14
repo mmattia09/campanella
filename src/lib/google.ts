@@ -120,7 +120,8 @@ function authedClient() {
 }
 
 export function calendarApi(): calendar_v3.Calendar {
-  return calendar({ version: "v3", auth: authedClient(), timeout: 15000, retry: true });
+  // GOOGLE_API_ROOT points the client at a fake Calendar API (scripts/fake-calendar.mjs): development only.
+  return calendar({ version: "v3", auth: authedClient(), timeout: 15000, retry: true, rootUrl: process.env.GOOGLE_API_ROOT || undefined });
 }
 
 type GaxiosLike = {

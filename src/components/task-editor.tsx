@@ -20,6 +20,7 @@ import type { TaskProgress } from "@/lib/event-model";
 import { dayOf, exitOf, type Schedule } from "@/lib/schedule";
 import { addDays, diffDays, formatDateShort, formatHours, relativeDay, todayRome, weekdayOf, type DateStr } from "@/lib/time";
 import { SessionCheck } from "./event-actions";
+import { useLeave } from "./drawer";
 import { useAction } from "./use-action";
 import { ErrorNote, Spinner } from "./ui";
 
@@ -374,7 +375,7 @@ export function SessionPlanner({ task, schedule, token }: { task: TaskProgress; 
 /* ------------------------------------------------------------ edit / done / delete */
 
 export function TaskControls({ task, subjects, token }: { task: TaskProgress; subjects: string[]; token?: string }) {
-  const router = useRouter();
+  const leave = useLeave();
   const { pending, error, reconnect, exec } = useAction();
   const [editing, setEditing] = useState(false);
   const [fields, setFields] = useState<TaskFields>({ title: task.title, subject: task.subject ?? "", due: task.due ?? task.dueDate, hours: task.hours, notes: task.notes ?? "" });
@@ -408,7 +409,7 @@ export function TaskControls({ task, subjects, token }: { task: TaskProgress; su
           className="btn-ghost w-full text-danger"
           disabled={pending}
           onClick={() => {
-            if (confirm("Eliminare il compito e le sue sessioni dal calendario?")) exec(() => removeTask(task.id), () => router.push("/compiti"));
+            if (confirm("Eliminare il compito e le sue sessioni dal calendario?")) exec(() => removeTask(task.id), () => leave("/compiti"));
           }}
         >
           <Trash2 className="size-4" /> Elimina compito

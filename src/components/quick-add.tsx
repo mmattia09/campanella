@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BookOpenCheck, CalendarPlus, UserRoundCog } from "lucide-react";
 import { quickAdd } from "@/app/actions";
@@ -9,6 +8,7 @@ import { dayOf, type Schedule } from "@/lib/schedule";
 import { weekdayOf } from "@/lib/time";
 import { OutcomePrompt } from "./outcome-prompt";
 import { SlotPicker, initialSlot, slotToInput } from "./slot-picker";
+import { useLeave } from "./drawer";
 import { useAction } from "./use-action";
 import { ErrorNote, Spinner } from "./ui";
 
@@ -40,7 +40,7 @@ export function QuickAdd({
   initialSubject?: string;
   initialKind: "verifica" | "evento" | "supplenza";
 }) {
-  const router = useRouter();
+  const leave = useLeave();
   const { pending, error, reconnect, exec, setError } = useAction();
   const [kind, setKind] = useState(initialKind);
   const [title, setTitle] = useState("");
@@ -64,8 +64,8 @@ export function QuickAdd({
           schedule={schedule}
           replaces={askPast.replaces}
           removable={askPast.removable}
-          onDone={() => setTimeout(() => router.push("/calendario?data=" + slot.date), 600)} />
-        <button className="btn-ghost w-full" onClick={() => router.push("/calendario?data=" + slot.date)}>
+          onDone={() => setTimeout(() => leave("/calendario?data=" + slot.date), 600)} />
+        <button className="btn-ghost w-full" onClick={() => leave("/calendario?data=" + slot.date)}>
           Rispondo dopo
         </button>
       </div>
@@ -82,7 +82,7 @@ export function QuickAdd({
       () => quickAdd({ kind, title: effectiveTitle, subject: subject.trim() || undefined, notes, slot: input }),
       (r) => {
         if (r.past) setAskPast({ id: r.id, title: effectiveTitle, replaces: r.replaces, removable: r.removable });
-        else router.push(`/calendario?vista=giorno&data=${slot.date}`);
+        else leave(`/calendario?vista=giorno&data=${slot.date}`);
       },
     );
   }

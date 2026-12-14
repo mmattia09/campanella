@@ -197,6 +197,8 @@ export function TimeGrid({
                     <Link
                       key={i}
                       href={`/aggiungi?data=${c.date}&ore=${i + 1}`}
+                      // Dozens of these per week, all the same page: don't prefetch each one.
+                      prefetch={false}
                       aria-label={`Aggiungi alla ${i + 1}ª ora di ${formatDateShort(c.date)}`}
                       className="absolute inset-x-0 rounded-md bg-school"
                       style={{ top: `calc(${px(start)} + 1px)`, height: px(len, 2) }}

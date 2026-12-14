@@ -1,13 +1,13 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { Check, Trash2, Undo2 } from "lucide-react";
 import { clearOutcome, removeEvent, toggleSession } from "@/app/actions";
+import { useLeave } from "./drawer";
 import { useAction } from "./use-action";
 import { ErrorNote, Spinner } from "./ui";
 
 export function DeleteEventButton({ eventId, date }: { eventId: string; date: string }) {
-  const router = useRouter();
+  const leave = useLeave();
   const { pending, error, reconnect, exec } = useAction();
   return (
     <div className="space-y-2">
@@ -15,7 +15,7 @@ export function DeleteEventButton({ eventId, date }: { eventId: string; date: st
         className="btn-danger w-full"
         disabled={pending}
         onClick={() => {
-          if (confirm("Eliminare questo evento da Google Calendar?")) exec(() => removeEvent(eventId), () => router.push(`/calendario?data=${date}`));
+          if (confirm("Eliminare questo evento da Google Calendar?")) exec(() => removeEvent(eventId), () => leave(`/calendario?data=${date}`));
         }}
       >
         {pending ? <Spinner /> : <Trash2 className="size-4" />} Elimina evento

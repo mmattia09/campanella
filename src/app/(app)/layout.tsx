@@ -5,6 +5,7 @@ import { Bell, Settings } from "lucide-react";
 import { Suspense } from "react";
 import { AppNav, SideNav } from "@/components/app-nav";
 import { CalendarSync, RefreshButton } from "@/components/calendar-sync";
+import { DrawerShell } from "@/components/drawer";
 import { eventsVersion } from "@/lib/events";
 import { getCalendar } from "@/lib/config";
 import { googleStatus } from "@/lib/google";
@@ -48,7 +49,7 @@ export default async function AppLayout({ children, drawer }: { children: React.
         <main className="px-4">{children}</main>
       </div>
       <AppNav inboxCount={countInbox()} />
-      {drawer}
+      <DrawerShell>{drawer}</DrawerShell>
       {calendar && status === "ok" && (
         <Suspense>
           <CalendarSync version={eventsVersion()} />

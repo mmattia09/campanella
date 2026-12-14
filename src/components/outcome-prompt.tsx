@@ -1,11 +1,11 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Check, EyeOff, MoveRight, Scissors, X } from "lucide-react";
 import { ignoreOutcomes, replaceLessons, setOutcome } from "@/app/actions";
 import type { Schedule } from "@/lib/schedule";
 import { todayRome } from "@/lib/time";
+import { useLeave } from "./drawer";
 import { SlotPicker, initialSlot, slotToInput } from "./slot-picker";
 import { useAction } from "./use-action";
 import { ErrorNote, Spinner } from "./ui";
@@ -41,7 +41,7 @@ export function OutcomePrompt({
   removable?: boolean;
   leaveTo?: string;
 }) {
-  const router = useRouter();
+  const leave = useLeave();
   const { pending, error, reconnect, exec } = useAction();
   const [moving, setMoving] = useState(false);
   const [slot, setSlot] = useState(() => initialSlot(schedule, todayRome()));
@@ -61,7 +61,7 @@ export function OutcomePrompt({
     exec(() => setOutcome(eventId, status, undefined, { skipLessons }), (r) => {
       setDone(r.deleted ? "non è successo, eliminato" : status === "si" ? (skipLessons ? "è successo, al posto delle lezioni" : "è successo") : "non è successo");
       onDone?.();
-      if (r.deleted && leaveTo) router.push(leaveTo);
+      if (r.deleted && leaveTo) leave(leaveTo);
     });
   };
 

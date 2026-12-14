@@ -7,6 +7,7 @@ import { chooseCalendar, disconnectGoogle, proposeSchedule, saveColors, saveSche
 import { GOOGLE_COLORS, ROLE_LABELS, textOn, type ColorRoles } from "@/lib/colors";
 import { validateDay, type Schedule } from "@/lib/schedule";
 import { fromMinutes, toMinutes, WEEKDAYS } from "@/lib/time";
+import { useDrawer } from "./drawer";
 import { useAction } from "./use-action";
 import { ErrorNote, Spinner } from "./ui";
 
@@ -47,6 +48,7 @@ export function ScheduleEditor({ initial, first }: { initial: Schedule; first?: 
   const proposal = useAction();
   const [s, setS] = useState<Schedule>(initial);
   const [saved, setSaved] = useState(false);
+  const drawer = useDrawer();
 
   const update = (i: number, fn: (d: Schedule[number]) => Schedule[number]) => {
     setSaved(false);
@@ -136,7 +138,7 @@ export function ScheduleEditor({ initial, first }: { initial: Schedule; first?: 
       })}
 
       <ErrorNote error={error} reconnect={reconnect} />
-      <div className="pb-safe sticky bottom-24 z-20 lg:bottom-6">
+      <div className={`pb-safe sticky z-20 ${drawer ? "bottom-2" : "bottom-24 lg:bottom-6"}`}>
         <button
           className="btn-primary w-full py-3.5 text-base shadow-lg"
           disabled={pending}
