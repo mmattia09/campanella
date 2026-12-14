@@ -6,6 +6,7 @@ import { Check, CircleHelp, X } from "lucide-react";
 import { eventColor, textOn } from "@/lib/colors";
 import { layoutDay, needsOutcome, onDay, type CalEvent, type TaskProgress } from "@/lib/event-model";
 import type { DaySchedule } from "@/lib/schedule";
+import { EventLink } from "./event-link";
 import { TaskChip } from "./task-row";
 import { formatDateShort, nowMinutesRome, todayRome, toMinutes, WEEKDAYS_SHORT, weekdayOf, type DateStr } from "@/lib/time";
 
@@ -60,8 +61,8 @@ function EventBlock({ e, color, compact, ask, minutes }: { e: CalEvent; color: s
   const clamp = short || (medium && !compact) ? "line-clamp-1" : compact ? (medium ? "line-clamp-2" : "line-clamp-3 lg:line-clamp-2") : "line-clamp-2";
   const showTime = !short && !(medium && compact);
   return (
-    <Link
-      href={`/evento/${encodeURIComponent(e.id)}`}
+    <EventLink
+      id={e.id}
       className={`flex h-full flex-col overflow-hidden rounded-lg border-l-[3px] px-1.5 ${short ? "py-0.5" : "py-1"} text-left leading-tight active:opacity-70 ${compact ? "text-[10px] lg:text-xs" : "text-[13px]"} hover:brightness-95`}
       style={{
         borderColor: color,
@@ -85,7 +86,7 @@ function EventBlock({ e, color, compact, ask, minutes }: { e: CalEvent; color: s
           {compact ? "?" : "È successo?"}
         </span>
       )}
-    </Link>
+    </EventLink>
   );
 }
 
@@ -160,14 +161,14 @@ export function TimeGrid({
                 .map((e) => {
                   const color = eventColor(e, calendarColor);
                   return (
-                    <Link
+                    <EventLink
                       key={e.id}
-                      href={`/evento/${encodeURIComponent(e.id)}`}
+                      id={e.id}
                       className={`truncate rounded-md px-1.5 py-1 font-medium text-white ${compact ? "text-[10px]" : "text-[13px]"} ${e.meta?.tasks?.length && e.meta.tasks.every((t) => t.done) ? "line-through opacity-60" : ""}`}
                       style={{ background: color, color: textOn(color) }}
                     >
                       {e.title}
-                    </Link>
+                    </EventLink>
                   );
                 })}
               {(compact ? c.tasks?.slice(0, WEEK_TASKS) : c.tasks)?.map((t) => <TaskChip key={t.id} task={t} compact={compact} />)}
