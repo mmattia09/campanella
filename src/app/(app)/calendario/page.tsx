@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { headers } from "next/headers";
+import { userAgent } from "next/server";
 import { GoogleProblem } from "@/components/google-problem";
 import { TimeGrid } from "@/components/timeline";
 import type { CalEvent, TaskProgress } from "@/lib/event-model";
@@ -30,27 +32,21 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
   const body = (view: View) => (!result.ok ? <GoogleProblem failure={result} /> : <CalendarGrid view={view} {...props} />);
 
-  // Without an explicit choice, phones open on the day and desktops on the week.
-  if (sp.vista !== "giorno" && sp.vista !== "settimana") {
-    return (
-      <div data-full>
-        <div className="lg:hidden">
-          <CalendarHeader view="giorno" {...props} />
-          {body("giorno")}
-        </div>
-        <div className="hidden lg:block">
-          <CalendarHeader view="settimana" {...props} />
-          {body("settimana")}
-        </div>
-      </div>
-    );
-  }
+  // Without an explicit choice, phones open on the day and the rest on the
+  // week. Chosen from the browser's user agent rather than by drawing both
+  // and hiding one with CSS, which built and sent every page twice.
+  const view: View = sp.vista === "giorno" || sp.vista === "settimana" ? sp.vista : await defaultView();
   return (
     <div data-full>
-      <CalendarHeader view={sp.vista} {...props} />
-      {body(sp.vista)}
+      <CalendarHeader view={view} {...props} />
+      {body(view)}
     </div>
   );
+}
+
+async function defaultView(): Promise<View> {
+  const { device } = userAgent({ headers: await headers() });
+  return device.type === "mobile" || device.type === "wearable" ? "giorno" : "settimana";
 }
 
 type ViewProps = { view: View; date: DateStr; today: DateStr; schedule: Schedule; calColor: string; events: CalEvent[]; tasks: TaskProgress[] };
