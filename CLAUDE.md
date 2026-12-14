@@ -37,15 +37,18 @@ pnpm check        # all of the above, run before every push
 - `src/lib/events.ts` — Calendar CRUD, `normalize()` to `CalEvent`. Mutations
   read-modify-write with `fetchEvent` (uncached); `getEvent`/`listEvents` are
   React-`cache`d per request and read an in-memory snapshot of a window around
-  today (`syncEvents`, refreshed by `CalendarSync` after navigations and by
-  "Aggiorna"; mutations update it via `cachePut`/`cacheDrop`). The snapshot is
+  today (`syncEvents`: changes only, via `updatedMin`, with a full read every
+  15 minutes, on a new day and from "Aggiorna"; `CalendarSync` asks
+  `GET /api/sync` after navigations; mutations update it via
+  `cachePut`/`cacheDrop`). Ask Google only for `EVENT_FIELDS`. The snapshot is
   used only while Google is connected. `NotFoundError` (a `GoogleError`) = event
   deleted; `Failure.notFound` lets pages answer 404.
 - `src/lib/event-model.ts` — client-safe types and pure logic: `classify`,
   `layoutDay` (side-by-side columns), `collectTasks` (progress), `needsOutcome`.
 - `src/lib/tasks.ts` — tasks (`meta.tasks` on an event) and sessions
   (`meta.allocations` on session events or existing homework blocks).
-- `src/app/actions.ts` — all server actions; each returns `ActionResult`
+- `src/app/actions.ts` — all server actions (they end with `refresh()` of the
+  current page: `run(fn, { after })`); each returns `ActionResult`
   (`{ok:true,data}` or a `Failure`) instead of throwing, and authorises via
   session or an inbox organise token (`authorize(token)`).
 - Sign-in: Google OAuth (`src/app/api/auth/*`) or passkey
@@ -73,6 +76,8 @@ pnpm check        # all of the above, run before every push
   `chip`, `label`, `section-title`) and theme tokens (`bg-surface`, `text-muted`…),
   which handle light/dark.
 - Inputs stay at 16px (iOS zoom).
+- Client components must not import zod (directly or through a module):
+  schemas live apart, e.g. `schedule-schema.ts` next to `schedule.ts`.
 - Keep logic that can be pure in `event-model.ts`/`schedule.ts`/`meta.ts`/`time.ts`
   and cover it in `src/lib/__tests__`.
 - No native npm modules: the Docker build runs on the build platform and ships
