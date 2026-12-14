@@ -109,7 +109,7 @@ export function ScheduleEditor({ initial, first }: { initial: Schedule; first?: 
                     <input type="time" className="input py-2" value={p.start} aria-label={`Inizio ${k + 1}ª ora`} onChange={(e) => update(i, (x) => ({ ...x, periods: x.periods.map((q, j) => (j === k ? { ...q, start: e.target.value } : q)) }))} />
                     <span className="text-muted">–</span>
                     <input type="time" className="input py-2" value={p.end} aria-label={`Fine ${k + 1}ª ora`} onChange={(e) => update(i, (x) => ({ ...x, periods: x.periods.map((q, j) => (j === k ? { ...q, end: e.target.value } : q)) }))} />
-                    <button aria-label="Togli ora" className="p-1.5 text-muted" onClick={() => update(i, (x) => ({ ...x, periods: x.periods.filter((_, j) => j !== k) }))}>
+                    <button aria-label="Togli ora" className="shrink-0 p-1.5 text-muted" onClick={() => update(i, (x) => ({ ...x, periods: x.periods.filter((_, j) => j !== k) }))}>
                       <Trash2 className="size-4" />
                     </button>
                   </div>

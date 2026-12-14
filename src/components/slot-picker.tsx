@@ -62,7 +62,7 @@ export function SlotPicker({ schedule, value, onChange, allowAllDay = true }: { 
     <div className="space-y-3">
       <div>
         <span className="label">Giorno</span>
-        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
           {quick.map((d) => (
             <button
               type="button"

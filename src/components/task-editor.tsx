@@ -60,7 +60,7 @@ export function TaskFieldsForm({ value, onChange, subjects }: { value: TaskField
       </label>
       <div>
         <span className="label">Scadenza</span>
-        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
           {quick.map((d) => (
             <button type="button" key={d} onClick={() => onChange({ ...value, due: d })} className={`chip shrink-0 ${value.due === d ? "chip-on" : ""}`}>
               {d === addDays(today, 1) ? "Domani" : formatDateShort(d)}
@@ -102,7 +102,7 @@ function useDayEvents(date: DateStr | null, token?: string) {
 function DayChips({ value, onChange, days = 10 }: { value: DateStr; onChange: (d: DateStr) => void; days?: number }) {
   const today = todayRome();
   return (
-    <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+    <div className="flex gap-1.5 overflow-x-auto pb-1">
       {Array.from({ length: days }, (_, i) => addDays(today, i)).map((d) => (
         <button type="button" key={d} onClick={() => onChange(d)} className={`chip shrink-0 ${value === d ? "chip-on" : ""}`}>
           {d === today ? "Oggi" : d === addDays(today, 1) ? "Domani" : formatDateShort(d)}

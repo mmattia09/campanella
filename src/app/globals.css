@@ -60,6 +60,7 @@ body {
   color: var(--text);
   font-family: var(--font-sans);
   overscroll-behavior-y: none;
+  overflow-wrap: break-word;
 }
 
 /* iOS zooms into inputs under 16px: keep form controls at 16px. */
@@ -96,7 +97,7 @@ textarea {
   @apply btn border border-border bg-surface text-danger hover:bg-danger/10;
 }
 @utility input {
-  @apply w-full rounded-xl border border-border bg-surface px-3 py-2.5 text-text outline-none placeholder:text-muted focus:border-accent;
+  @apply w-full min-w-0 rounded-xl border border-border bg-surface px-3 py-2.5 text-text outline-none placeholder:text-muted focus:border-accent;
 }
 @utility label {
   @apply mb-1 block text-[13px] font-medium text-muted;
@@ -136,4 +137,21 @@ textarea {
   [role="dialog"] * {
     animation-duration: 1ms !important;
   }
+}
+
+/* iOS Safari gives date and time inputs an intrinsic width that ignores the
+   container, so they spill out of narrow rows; drop the native look and let
+   them shrink. URLs in code wrap instead of widening the page. */
+input[type="date"],
+input[type="time"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  min-height: calc(1.5em + 1rem);
+}
+input::-webkit-date-and-time-value {
+  text-align: left;
+}
+code {
+  overflow-wrap: anywhere;
 }
