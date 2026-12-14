@@ -12,10 +12,10 @@ import { SlotPicker, initialSlot, slotToInput } from "./slot-picker";
 import { useAction } from "./use-action";
 import { ErrorNote, Spinner } from "./ui";
 
-/** Title used when none is typed: "Verifica di Matematica", "Supplenza". */
+/** Title used when none is typed: "verifica di matematica", "supplenza". */
 function defaultTitle(kind: "verifica" | "evento" | "supplenza", subject: string): string {
   if (kind === "evento") return "";
-  const label = kind === "verifica" ? "Verifica" : "supplenza";
+  const label = kind === "verifica" ? "verifica" : "supplenza";
   return subject ? `${label} di ${subject}` : kind === "supplenza" ? label : "";
 }
 
@@ -117,7 +117,7 @@ export function QuickAdd({
           {kind !== "evento" && (
             <label className="block">
               <span className="label">Materia</span>
-              <input className="input" list="materie" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="es. Matematica" autoCapitalize="words" />
+              <input className="input" list="materie" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="es. matematica" autoCapitalize="none" />
               <datalist id="materie">
                 {subjects.map((s) => (
                   <option key={s} value={s} />
@@ -131,7 +131,8 @@ export function QuickAdd({
               className="input"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder={kind === "evento" ? "es. Assemblea d'istituto" : defaultTitle(kind, subject.trim()) || "es. Verifica sulle derivate"}
+              placeholder={kind === "evento" ? "es. assemblea d'istituto" : defaultTitle(kind, subject.trim()) || "es. verifica sulle derivate"}
+              autoCapitalize="none"
               enterKeyHint="next"
             />
           </label>

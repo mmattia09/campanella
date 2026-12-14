@@ -47,11 +47,11 @@ export function TaskFieldsForm({ value, onChange, subjects }: { value: TaskField
     <div className="space-y-3">
       <label className="block">
         <span className="label">Cosa c&apos;è da fare</span>
-        <input className="input" value={value.title} onChange={(e) => onChange({ ...value, title: e.target.value })} placeholder="es. Esercizi pag. 112 n. 4–9" />
+        <input className="input" value={value.title} onChange={(e) => onChange({ ...value, title: e.target.value })} placeholder="es. esercizi pag. 112 n. 4–9" autoCapitalize="none" />
       </label>
       <label className="block">
         <span className="label">Materia</span>
-        <input className="input" list="materie-compiti" value={value.subject ?? ""} onChange={(e) => onChange({ ...value, subject: e.target.value })} placeholder="es. Matematica" autoCapitalize="words" />
+        <input className="input" list="materie-compiti" value={value.subject ?? ""} onChange={(e) => onChange({ ...value, subject: e.target.value })} placeholder="es. matematica" autoCapitalize="none" />
         <datalist id="materie-compiti">
           {subjects.map((s) => (
             <option key={s} value={s} />

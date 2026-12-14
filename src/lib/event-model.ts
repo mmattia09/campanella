@@ -235,6 +235,17 @@ export function collectTasks(events: CalEvent[], now: Date = new Date()): TaskPr
 }
 
 /** Subject names seen in the calendar: lesson titles and stored subjects. */
+/**
+ * Event titles the app writes start in lower case, like the rest of a school
+ * calendar ("verifica di storia", "compiti: esercizi"). An acronym stays ("PCTO").
+ */
+export function lowerFirst(title: string): string {
+  const t = title.trim();
+  const word = t.match(/^\p{L}+/u)?.[0] ?? "";
+  if (word.length > 1 && word === word.toLocaleUpperCase("it")) return t;
+  return t.charAt(0).toLocaleLowerCase("it") + t.slice(1);
+}
+
 export function subjectsFrom(events: CalEvent[]): string[] {
   const seen = new Map<string, string>();
   for (const e of events) {

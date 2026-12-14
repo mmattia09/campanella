@@ -27,7 +27,7 @@ export async function loadTask(taskId: string): Promise<TaskProgress | null> {
 export type TaskInput = { title: string; subject?: string; due?: DateStr; hours: number; notes?: string };
 
 export function taskEventTitle(t: { title: string; subject?: string }) {
-  return t.subject ? `Compito di ${t.subject}: ${t.title}` : `Compito: ${t.title}`;
+  return t.subject ? `compito di ${t.subject}: ${t.title}` : `compito: ${t.title}`;
 }
 
 /**
@@ -108,7 +108,7 @@ export async function addSession(task: Pick<Task, "id" | "title" | "subject">, t
   const end = toMinutes(target.start) + Math.round(target.hours * 60);
   if (end > 24 * 60) throw new GoogleError("La sessione finirebbe dopo mezzanotte.");
   await createEvent({
-    title: task.subject ? `Compiti di ${task.subject}: ${task.title}` : `Compiti: ${task.title}`,
+    title: task.subject ? `compiti di ${task.subject}: ${task.title}` : `compiti: ${task.title}`,
     date: target.date,
     start: target.start,
     end: fromMinutes(end),

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getColors, getSchedule, setCalendar, setColors, setSchedule } from "@/lib/config";
 import { GOOGLE_COLORS } from "@/lib/colors";
 import { eventsOnDay, eventsVersion, forgetEvents, listCalendars, listEvents, createEvent, deleteEvent, patchEvent, syncEvents, updateMeta, fetchEvent } from "@/lib/events";
-import { describeCut, isHomeworkBlock, lessonCuts, replacesLessons, type CalEvent } from "@/lib/event-model";
+import { describeCut, isHomeworkBlock, lessonCuts, lowerFirst, replacesLessons, type CalEvent } from "@/lib/event-model";
 import { deleteTokens } from "@/lib/google";
 import { deleteInboxItem as dbDeleteInbox, inboxById, inboxByToken, markOrganized, updateInboxFields } from "@/lib/inbox";
 import { toFailure, type Failure } from "@/lib/load";
@@ -145,10 +145,11 @@ export async function quickAdd(
     const data = QuickAddSchema.parse(input);
     const slot = resolveSlot(data.slot);
     const colors = getColors();
-    const title =
+    const title = lowerFirst(
       data.kind !== "evento" && data.subject && !data.title.toLowerCase().includes(data.subject.toLowerCase())
         ? `${data.title} – ${data.subject}`
-        : data.title;
+        : data.title,
+    );
     const ev = await createEvent({
       title,
       date: slot.date,

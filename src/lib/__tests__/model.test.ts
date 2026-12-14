@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classify, cleanTitle, collectTasks, layoutDay, describeCut, lessonCuts, needsOutcome, onDay, type CalEvent } from "../event-model";
+import { classify, cleanTitle, collectTasks, layoutDay, describeCut, lessonCuts, lowerFirst, needsOutcome, onDay, type CalEvent } from "../event-model";
 import { inferSchedule, periodsCovered, defaultSchedule } from "../schedule";
 
 function ev(p: Partial<CalEvent> & { id: string }): CalEvent {
@@ -226,5 +226,14 @@ describe("lessonCuts", () => {
 
   it("never cuts for lessons or homework blocks", () => {
     expect(lessonCuts(ev({ id: "b", kind: "blocco", startMin: 540, endMin: 600 }), [lesson])).toEqual([]);
+  });
+});
+
+describe("lowerFirst", () => {
+  it("starts titles in lower case but keeps acronyms", () => {
+    expect(lowerFirst("Verifica di Storia")).toBe("verifica di Storia");
+    expect(lowerFirst("  Èlite")).toBe("èlite");
+    expect(lowerFirst("PCTO in azienda")).toBe("PCTO in azienda");
+    expect(lowerFirst("A scuola")).toBe("a scuola");
   });
 });
