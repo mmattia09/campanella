@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getColors, getSchedule, setCalendar, setColors, setSchedule } from "@/lib/config";
 import { GOOGLE_COLORS } from "@/lib/colors";
@@ -9,7 +9,8 @@ import { describeCut, isHomeworkBlock, lessonCuts, lowerFirst, replacesLessons, 
 import { deleteTokens } from "@/lib/google";
 import { deleteInboxItem as dbDeleteInbox, inboxById, inboxByToken, markOrganized, updateInboxFields } from "@/lib/inbox";
 import { toFailure, type Failure } from "@/lib/load";
-import { dayOf, inferSchedule, periodsRange, ScheduleSchema, validateDay, type Schedule } from "@/lib/schedule";
+import { dayOf, inferSchedule, periodsRange, validateDay, type Schedule } from "@/lib/schedule";
+import { ScheduleSchema } from "@/lib/schedule-schema";
 import { getUser } from "@/lib/session";
 import { addSession, createTask, deleteTask, loadTask, removeSession, setSessionDone, updateTask } from "@/lib/tasks";
 import { addDays, isDateStr, isTimeStr, todayRome, toMinutes, weekdayOf } from "@/lib/time";
@@ -31,12 +32,18 @@ async function authorize(token?: string | null): Promise<{ inboxId?: string; tas
   return {};
 }
 
-async function run<T>(fn: () => Promise<T>, opts: { refresh?: boolean } = { refresh: true }): Promise<ActionResult<T>> {
+/**
+ * After an action, "page" re-renders the page it was called from and drops
+ * the pages the browser kept from earlier visits, so none shows data from
+ * before the change; prefetched routes (loading states, nav links) stay.
+ * "all" drops those too.
+ */
+async function run<T>(fn: () => Promise<T>, opts: { after?: "page" | "all" | "none" } = {}): Promise<ActionResult<T>> {
   try {
     const data = await fn();
-    // Re-render the current page and drop every other page the browser kept,
-    // so no page shows data from before this change.
-    if (opts.refresh !== false) revalidatePath("/", "layout");
+    const after = opts.after ?? "page";
+    if (after === "page") refresh();
+    else if (after === "all") revalidatePath("/", "layout");
     return { ok: true, data };
   } catch (e) {
     return toFailure(e);
@@ -61,21 +68,16 @@ async function requireTaskAccess(auth: { inboxId?: string; taskId?: string | nul
 /* ------------------------------------------------------------------ sync */
 
 /**
- * Background check after a navigation: fetch the calendar again (at most every
- * few seconds) and, if the events differ from what `seen` pages were built
- * from, re-render the page and drop the browser's cached pages.
+ * The calendar changed outside the app (`/api/sync` said so): re-render the
+ * page and drop every page the browser kept, prefetched ones included.
  */
-export async function syncCalendar(seen: number): Promise<ActionResult<{ version: number; changed: boolean }>> {
+export async function showLatest(): Promise<ActionResult<{ version: number }>> {
   return run(
     async () => {
       await authorize();
-      await syncEvents();
-      const version = eventsVersion();
-      const changed = version !== seen;
-      if (changed) revalidatePath("/", "layout");
-      return { version, changed };
+      return { version: eventsVersion() };
     },
-    { refresh: false },
+    { after: "all" },
   );
 }
 
@@ -85,7 +87,7 @@ export async function forceSync(): Promise<ActionResult<{ version: number }>> {
     await authorize();
     await syncEvents(true);
     return { version: eventsVersion() };
-  });
+  }, { after: "all" });
 }
 
 /** "Ignora tutte": stop asking about these events, deleting nothing. */
@@ -378,7 +380,7 @@ export async function dayEvents(date: string, token?: string): Promise<ActionRes
         block: isHomeworkBlock(e),
       }));
     },
-    { refresh: false },
+    { after: "none" },
   );
 }
 
@@ -457,7 +459,7 @@ export async function proposeSchedule(): Promise<ActionResult<Schedule>> {
       if (samples.length === 0) throw new Error("Non ho trovato lezioni nel calendario delle ultime quattro settimane.");
       return inferSchedule(samples, getSchedule());
     },
-    { refresh: false },
+    { after: "none" },
   );
 }
 

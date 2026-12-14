@@ -3,7 +3,7 @@
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { RefreshCw } from "lucide-react";
-import { forceSync, syncCalendar } from "@/app/actions";
+import { forceSync, showLatest } from "@/app/actions";
 import { useAction } from "./use-action";
 
 /**
@@ -25,9 +25,16 @@ export function CalendarSync({ version }: { version: number }) {
     let alive = true;
     const check = () => {
       if (document.visibilityState !== "visible") return;
-      syncCalendar(seen.current)
+      fetch(`/api/sync?seen=${seen.current}`, { cache: "no-store" })
+        .then((res) => (res.ok ? (res.json() as Promise<{ version: number; changed: boolean }>) : null))
         .then((r) => {
-          if (alive && r.ok) seen.current = r.data.version;
+          if (!alive || !r) return;
+          if (!r.changed) return void (seen.current = r.version);
+          showLatest()
+            .then((x) => {
+              if (x.ok) seen.current = r.version;
+            })
+            .catch(() => {});
         })
         .catch(() => {});
     };
