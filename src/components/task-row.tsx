@@ -1,7 +1,12 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
 import { CheckCircle2, Circle } from "lucide-react";
+import { toggleTaskDone } from "@/app/actions";
 import type { TaskProgress } from "@/lib/event-model";
 import { diffDays, formatHours, relativeDay } from "@/lib/time";
+import { useAction } from "./use-action";
 
 export function Progress({ value, max }: { value: number; max: number }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
@@ -12,25 +17,78 @@ export function Progress({ value, max }: { value: number; max: number }) {
   );
 }
 
-export function TaskRow({ task: t, today }: { task: TaskProgress; today: string }) {
-  const late = !t.complete && diffDays(today, t.dueDate) < 0;
+/**
+ * A task in a list: the circle marks it done (or not) at once, the rest opens
+ * it. `showDue` is off where the list is already grouped by day.
+ */
+/** Done / not done from the circle, shown at once; the page re-renders with the saved state. */
+function useTaskToggle(t: TaskProgress) {
+  const { pending, error, exec } = useAction();
+  const [complete, setComplete] = useState(t.complete);
+  const toggle = () => {
+    const next = !complete;
+    setComplete(next);
+    exec(() => toggleTaskDone(t.eventId, t.id, next).then((r) => (r.ok ? r : (setComplete(!next), r))));
+  };
+  return { complete, toggle, pending, error };
+}
+
+export function TaskRow({ task: t, today, showDue = true }: { task: TaskProgress; today: string; showDue?: boolean }) {
+  const { complete, toggle, pending, error } = useTaskToggle(t);
+  const late = !complete && diffDays(today, t.dueDate) < 0;
+
   return (
-    <Link href={`/compiti/${encodeURIComponent(t.id)}`} className="flex items-start gap-3 px-4 py-3 active:bg-surface-2 hover:bg-surface-2">
-      {t.complete ? <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-ok" /> : <Circle className="mt-0.5 size-5 shrink-0 text-muted" />}
-      <span className="min-w-0 flex-1 space-y-1.5">
-        <span className={`block truncate font-medium ${t.complete ? "text-muted line-through" : ""}`}>{t.title}</span>
+    <div className="flex items-start">
+      <button
+        type="button"
+        onClick={toggle}
+        disabled={pending}
+        aria-pressed={complete}
+        aria-label={complete ? `Segna «${t.title}» come da fare` : `Segna «${t.title}» come fatto`}
+        title={error ?? undefined}
+        className="shrink-0 py-3 pl-4 pr-1 transition active:scale-90"
+      >
+        {complete ? <CheckCircle2 className="size-6 text-ok" /> : <Circle className={`size-6 ${error ? "text-danger" : "text-muted hover:text-ok"}`} />}
+      </button>
+      <Link href={`/compiti/${encodeURIComponent(t.id)}`} className="min-w-0 flex-1 space-y-1.5 py-3 pl-2 pr-4 active:bg-surface-2 hover:bg-surface-2">
+        <span className={`block truncate font-medium ${complete ? "text-muted line-through" : ""}`}>{t.title}</span>
         <span className="flex flex-wrap gap-x-2 text-[13px] text-muted">
           {t.subject && <span>{t.subject}</span>}
-          <span className={late ? "font-semibold text-danger" : ""}>per {relativeDay(t.dueDate, today)}</span>
+          {(showDue || late) && <span className={late ? "font-semibold text-danger" : ""}>per {relativeDay(t.dueDate, today)}</span>}
           {t.hours > 0 && (
             <span>
               {formatHours(t.doneHours)} / {formatHours(t.hours)}
-              {t.remaining > 0 && !t.complete ? ` · ${formatHours(t.remaining)} da pianificare` : ""}
+              {t.remaining > 0 && !complete ? ` · ${formatHours(t.remaining)} da pianificare` : ""}
             </span>
           )}
         </span>
-        {t.hours > 0 && !t.complete && <Progress value={t.doneHours} max={t.hours} />}
-      </span>
-    </Link>
+        {t.hours > 0 && !complete && <Progress value={t.doneHours} max={t.hours} />}
+      </Link>
+    </div>
+  );
+}
+
+/** A task due on a calendar day: the circle marks it done, the title opens it. */
+export function TaskChip({ task: t, compact = false }: { task: TaskProgress; compact?: boolean }) {
+  const { complete, toggle, pending, error } = useTaskToggle(t);
+  const size = compact ? "size-3.5" : "size-4";
+  return (
+    <div className={`flex min-w-0 items-center rounded-md border border-border bg-surface ${compact ? "text-[10px] lg:text-xs" : "text-[13px]"}`}>
+      <button
+        type="button"
+        onClick={toggle}
+        disabled={pending}
+        aria-pressed={complete}
+        aria-label={complete ? `Segna «${t.title}» come da fare` : `Segna «${t.title}» come fatto`}
+        title={error ?? undefined}
+        className={`shrink-0 ${compact ? "py-1 pl-1 pr-0.5" : "py-1 pl-1.5 pr-1"}`}
+      >
+        {complete ? <CheckCircle2 className={`${size} text-ok`} /> : <Circle className={`${size} ${error ? "text-danger" : "text-muted"}`} />}
+      </button>
+      <Link href={`/compiti/${encodeURIComponent(t.id)}`} className={`min-w-0 flex-1 truncate py-1 pr-1.5 font-medium ${complete ? "text-muted line-through" : ""}`}>
+        {t.subject && !compact ? <span className="text-muted">{t.subject}: </span> : null}
+        {t.title}
+      </Link>
+    </div>
   );
 }

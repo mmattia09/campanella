@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Check, CircleHelp, X } from "lucide-react";
 import { eventColor, textOn } from "@/lib/colors";
-import { layoutDay, needsOutcome, onDay, type CalEvent } from "@/lib/event-model";
+import { layoutDay, needsOutcome, onDay, type CalEvent, type TaskProgress } from "@/lib/event-model";
 import type { DaySchedule } from "@/lib/schedule";
+import { TaskChip } from "./task-row";
 import { formatDateShort, nowMinutesRome, todayRome, toMinutes, WEEKDAYS_SHORT, weekdayOf, type DateStr } from "@/lib/time";
 
 function range(days: { events: CalEvent[]; schedule: DaySchedule }[]) {
@@ -88,7 +89,11 @@ function EventBlock({ e, color, compact, ask, minutes }: { e: CalEvent; color: s
   );
 }
 
-type Column = { date: DateStr; events: CalEvent[]; schedule: DaySchedule };
+/** `tasks`: tasks due that day, shown above the grid with their circle. */
+type Column = { date: DateStr; events: CalEvent[]; schedule: DaySchedule; tasks?: TaskProgress[] };
+
+/** Task chips a week column shows before folding the rest into "+N". */
+const WEEK_TASKS = 3;
 
 /**
  * Vertical time grid for one or more days. School periods are shaded with
@@ -145,12 +150,13 @@ export function TimeGrid({
         </div>
       )}
 
-      {columns.some((c) => c.events.some((e) => e.allDay)) && (
+      {columns.some((c) => c.events.some((e) => e.allDay && e.kind !== "compito") || c.tasks?.length) && (
         <div className="mb-2 ml-9 flex gap-1">
           {columns.map((c) => (
             <div key={c.date} className="flex min-w-0 flex-1 flex-col gap-1">
               {c.events
-                .filter((e) => e.allDay)
+                // A task's own all-day event is shown as its task, below.
+                .filter((e) => e.allDay && e.kind !== "compito")
                 .map((e) => {
                   const color = eventColor(e, calendarColor);
                   return (
@@ -164,6 +170,12 @@ export function TimeGrid({
                     </Link>
                   );
                 })}
+              {(compact ? c.tasks?.slice(0, WEEK_TASKS) : c.tasks)?.map((t) => <TaskChip key={t.id} task={t} compact={compact} />)}
+              {compact && (c.tasks?.length ?? 0) > WEEK_TASKS && (
+                <Link href={`/calendario?vista=giorno&data=${c.date}`} className="px-1 text-[10px] font-medium text-muted lg:text-xs">
+                  +{c.tasks!.length - WEEK_TASKS} compiti
+                </Link>
+              )}
             </div>
           ))}
         </div>

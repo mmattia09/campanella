@@ -234,6 +234,17 @@ export function collectTasks(events: CalEvent[], now: Date = new Date()): TaskPr
   });
 }
 
+/** Open tasks as an agenda: overdue first, then one group per due day. */
+export function tasksByDay(tasks: TaskProgress[], today: DateStr): { day: DateStr | "late"; tasks: TaskProgress[] }[] {
+  const groups = new Map<DateStr | "late", TaskProgress[]>();
+  const sorted = [...tasks].sort((a, b) => a.dueDate.localeCompare(b.dueDate) || (a.subject ?? "").localeCompare(b.subject ?? "", "it"));
+  for (const t of sorted) {
+    const key = t.dueDate < today ? "late" : t.dueDate;
+    groups.set(key, [...(groups.get(key) ?? []), t]);
+  }
+  return [...groups].map(([day, list]) => ({ day, tasks: list }));
+}
+
 /** Subject names seen in the calendar: lesson titles and stored subjects. */
 /**
  * Event titles the app writes start in lower case, like the rest of a school

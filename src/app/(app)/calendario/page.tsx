@@ -2,9 +2,10 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { GoogleProblem } from "@/components/google-problem";
 import { TimeGrid } from "@/components/timeline";
-import type { CalEvent } from "@/lib/event-model";
+import type { CalEvent, TaskProgress } from "@/lib/event-model";
 import { getCalendar, getSchedule } from "@/lib/config";
 import { eventsOnDay, listEvents } from "@/lib/events";
+import { loadTasks } from "@/lib/tasks";
 import { load } from "@/lib/load";
 import { dayOf, type Schedule } from "@/lib/schedule";
 import { addDays, formatDateLong, formatDateShort, isDateStr, startOfWeek, todayRome, weekdayOf, type DateStr } from "@/lib/time";
@@ -23,7 +24,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   // The whole week is loaded either way: it comes from the same snapshot.
   const weekStart = startOfWeek(date);
   const result = await load(() => listEvents(weekStart, addDays(weekStart, 7)));
-  const props = { date, today, schedule, calColor, events: result.ok ? result.data : [] };
+  // Tasks due this week, wherever they were written down; from the same snapshot.
+  const tasks = await loadTasks().catch(() => []);
+  const props = { date, today, schedule, calColor, events: result.ok ? result.data : [], tasks };
 
   const body = (view: View) => (!result.ok ? <GoogleProblem failure={result} /> : <CalendarGrid view={view} {...props} />);
 
@@ -50,7 +53,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   );
 }
 
-type ViewProps = { view: View; date: DateStr; today: DateStr; schedule: Schedule; calColor: string; events: CalEvent[] };
+type ViewProps = { view: View; date: DateStr; today: DateStr; schedule: Schedule; calColor: string; events: CalEvent[]; tasks: TaskProgress[] };
 
 const href = (d: string, v: View) => `/calendario?vista=${v}&data=${d}`;
 
@@ -90,7 +93,7 @@ function CalendarHeader({ view, date, today }: ViewProps) {
   );
 }
 
-function CalendarGrid({ view, date, schedule, calColor, events }: ViewProps) {
+function CalendarGrid({ view, date, schedule, calColor, events, tasks }: ViewProps) {
   let days: DateStr[] = [date];
   if (view === "settimana") {
     const from = startOfWeek(date);
@@ -105,7 +108,12 @@ function CalendarGrid({ view, date, schedule, calColor, events }: ViewProps) {
           compact={view === "settimana"}
           fill
           calendarColor={calColor}
-          columns={days.map((d) => ({ date: d, events: eventsOnDay(events, d), schedule: dayOf(schedule, weekdayOf(d)) }))}
+          columns={days.map((d) => ({
+            date: d,
+            events: eventsOnDay(events, d),
+            schedule: dayOf(schedule, weekdayOf(d)),
+            tasks: tasks.filter((t) => t.dueDate === d),
+          }))}
         />
       </div>
       <p className="mt-4 px-1 text-center text-xs text-muted">

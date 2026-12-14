@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classify, cleanTitle, collectTasks, layoutDay, describeCut, lessonCuts, lowerFirst, needsOutcome, onDay, type CalEvent } from "../event-model";
+import { classify, cleanTitle, collectTasks, layoutDay, describeCut, lessonCuts, lowerFirst, needsOutcome, tasksByDay, type TaskProgress, onDay, type CalEvent } from "../event-model";
 import { inferSchedule, periodsCovered, defaultSchedule } from "../schedule";
 
 function ev(p: Partial<CalEvent> & { id: string }): CalEvent {
@@ -235,5 +235,17 @@ describe("lowerFirst", () => {
     expect(lowerFirst("  Èlite")).toBe("èlite");
     expect(lowerFirst("PCTO in azienda")).toBe("PCTO in azienda");
     expect(lowerFirst("A scuola")).toBe("a scuola");
+  });
+});
+
+describe("tasksByDay", () => {
+  const t = (id: string, dueDate: string, subject?: string) => ({ id, dueDate, subject }) as unknown as TaskProgress;
+  it("puts overdue tasks first, then one group per day in order", () => {
+    const groups = tasksByDay([t("c", "2026-12-16"), t("a", "2026-12-10"), t("b", "2026-12-14", "storia"), t("d", "2026-12-14", "arte")], "2026-12-14");
+    expect(groups.map((g) => [g.day, g.tasks.map((x) => x.id)])).toEqual([
+      ["late", ["a"]],
+      ["2026-12-14", ["d", "b"]],
+      ["2026-12-16", ["c"]],
+    ]);
   });
 });

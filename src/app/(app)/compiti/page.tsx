@@ -5,9 +5,19 @@ import { TaskRow } from "@/components/task-row";
 import { Empty, PageHeader } from "@/components/ui";
 import { load } from "@/lib/load";
 import { loadTasks } from "@/lib/tasks";
-import { addDays, formatHours, todayRome } from "@/lib/time";
+import { tasksByDay } from "@/lib/event-model";
+import { addDays, diffDays, formatDateLong, formatHours, todayRome, type DateStr } from "@/lib/time";
 
 export const metadata = { title: "Compiti" };
+
+function dayLabel(day: DateStr | "late", today: DateStr): string {
+  if (day === "late") return "In ritardo";
+  const d = diffDays(today, day);
+  if (d === 0) return "Oggi";
+  if (d === 1) return "Domani";
+  const long = formatDateLong(day);
+  return long.charAt(0).toUpperCase() + long.slice(1);
+}
 
 export default async function TasksPage() {
   const today = todayRome();
@@ -34,16 +44,23 @@ export default async function TasksPage() {
       <div className="lg:col-span-2">
         <PageHeader title="Compiti" subtitle={toPlan > 0 ? `${formatHours(toPlan)} ancora da assegnare` : open.length ? "Tutto pianificato" : undefined} action={action} />
       </div>
-      <section>
-        <h2 className="section-title">Da fare</h2>
+      <section className="space-y-4">
         {open.length === 0 ? (
-          <Empty>Nessun compito aperto. 🎉</Empty>
+          <>
+            <h2 className="section-title">Da fare</h2>
+            <Empty>Nessun compito aperto. 🎉</Empty>
+          </>
         ) : (
-          <div className="card divide-y divide-border">
-            {open.map((t) => (
-              <TaskRow key={t.id} task={t} today={today} />
-            ))}
-          </div>
+          tasksByDay(open, today).map((g) => (
+            <div key={g.day}>
+              <h2 className={`section-title ${g.day === "late" ? "text-danger" : ""}`}>{dayLabel(g.day, today)}</h2>
+              <div className="card divide-y divide-border">
+                {g.tasks.map((t) => (
+                  <TaskRow key={t.id} task={t} today={today} showDue={false} />
+                ))}
+              </div>
+            </div>
+          ))
         )}
       </section>
       {done.length > 0 && (
