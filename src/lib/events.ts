@@ -15,6 +15,13 @@ function calendarId(): string {
   return c.id;
 }
 
+/**
+ * The parts of an event `normalize` reads: asking Google for only these keeps
+ * its answers small (attendees, reminders, creator… are never shown).
+ */
+const EVENT_FIELDS = "id,status,summary,description,location,colorId,start,end,recurringEventId,htmlLink";
+const LIST_FIELDS = `nextPageToken,items(${EVENT_FIELDS})`;
+
 export function normalize(ev: calendar_v3.Schema$Event): CalEvent | null {
   if (!ev.id || ev.status === "cancelled") return null;
   const parsed = parseDescription(ev.description);
@@ -65,9 +72,17 @@ export function normalize(ev: calendar_v3.Schema$Event): CalEvent | null {
 }
 
 async function listRaw(from: DateStr, to: DateStr): Promise<CalEvent[]> {
+  return (await listItems(from, to)).map(normalize).filter((e): e is CalEvent => !!e);
+}
+
+/**
+ * Raw events touching [from, to). With `since`, only those changed after it,
+ * deleted ones included (as "cancelled").
+ */
+async function listItems(from: DateStr, to: DateStr, since?: string): Promise<calendar_v3.Schema$Event[]> {
   const id = calendarId();
   return withGoogle(async (api) => {
-    const out: CalEvent[] = [];
+    const out: calendar_v3.Schema$Event[] = [];
     let pageToken: string | undefined;
     do {
       const res = await api.events.list({
@@ -75,15 +90,13 @@ async function listRaw(from: DateStr, to: DateStr): Promise<CalEvent[]> {
         timeMin: fromRome(from).toISOString(),
         timeMax: fromRome(to).toISOString(),
         singleEvents: true,
-        orderBy: "startTime",
+        ...(since ? { updatedMin: since, showDeleted: true } : { orderBy: "startTime" }),
         maxResults: 2500,
         timeZone: APP_TZ,
+        fields: LIST_FIELDS,
         pageToken,
       });
-      for (const ev of res.data.items ?? []) {
-        const n = normalize(ev);
-        if (n) out.push(n);
-      }
+      out.push(...(res.data.items ?? []));
       pageToken = res.data.nextPageToken ?? undefined;
     } while (pageToken);
     return out;
@@ -102,8 +115,27 @@ async function listRaw(from: DateStr, to: DateStr): Promise<CalEvent[]> {
 const WINDOW = { back: 62, ahead: 190 };
 /** A sync sooner than this after the last one is skipped unless forced. */
 const SYNC_INTERVAL = 20_000;
+/**
+ * Between full reads of the window, a sync asks Google only for what changed
+ * since the last one: usually nothing, so an answer of a few bytes. A full
+ * read still happens this often, on a new day (the window moves) and from
+ * "Aggiorna", in case a change slips past (a whole recurring series edited).
+ */
+const FULL_SYNC_INTERVAL = 15 * 60_000;
+/** Overlap between incremental syncs, for clocks that disagree a little. */
+const CLOCK_SLACK = 60_000;
 
-type Snapshot = { calendarId: string; from: DateStr; to: DateStr; events: CalEvent[]; syncedAt: number };
+type Snapshot = {
+  calendarId: string;
+  from: DateStr;
+  to: DateStr;
+  events: CalEvent[];
+  syncedAt: number;
+  /** When the last full read started. */
+  fullAt: number;
+  /** Ask for changes since this (ISO), next time. */
+  cursor: string;
+};
 
 declare global {
   var __campanellaEvents: Snapshot | undefined;
@@ -139,8 +171,9 @@ export function eventsVersion(): number {
 }
 
 /**
- * Fetch the window from Google and replace the snapshot. Returns whether
- * anything changed. Concurrent calls share one request.
+ * Bring the snapshot up to date with Google: only the changes since the last
+ * sync, or the whole window when `force`d or due (see FULL_SYNC_INTERVAL).
+ * Returns whether anything changed. Concurrent calls share one request.
  */
 export async function syncEvents(force = false): Promise<boolean> {
   const current = snapshot();
@@ -151,15 +184,22 @@ export async function syncEvents(force = false): Promise<boolean> {
     const from = addDays(today, -WINDOW.back);
     const to = addDays(today, WINDOW.ahead);
     const id = calendarId();
+    const startedAt = Date.now();
+    const cursor = new Date(startedAt - CLOCK_SLACK).toISOString();
+    const before = snapshot();
+    if (!force && before && before.from === from && startedAt - before.fullAt < FULL_SYNC_INTERVAL) {
+      const changed = await syncChanges(before, cursor).catch(() => null);
+      if (changed !== null) return changed;
+      // Google refused the incremental read (e.g. too old a cursor): read it all.
+    }
     const edits = globalThis.__campanellaEventsEdits ?? 0;
     const events = (await listRaw(from, to)).sort(byStart);
     // The app changed an event while the list was in flight: the list may
     // predate that change, so keep the snapshot (syncedAt stays old, and the
     // next sync fetches again) rather than undo it.
     if ((globalThis.__campanellaEventsEdits ?? 0) !== edits) return false;
-    const before = snapshot();
     const changed = !before || before.from !== from || JSON.stringify(before.events) !== JSON.stringify(events);
-    globalThis.__campanellaEvents = { calendarId: id, from, to, events, syncedAt: Date.now() };
+    globalThis.__campanellaEvents = { calendarId: id, from, to, events, syncedAt: Date.now(), fullAt: startedAt, cursor };
     if (changed) bump();
     return changed;
   })();
@@ -169,6 +209,37 @@ export async function syncEvents(force = false): Promise<boolean> {
   } finally {
     globalThis.__campanellaSync = undefined;
   }
+}
+
+/** Apply to `s` what changed in Google since its cursor; `next` becomes the new one. */
+async function syncChanges(s: Snapshot, next: string): Promise<boolean> {
+  const edits = globalThis.__campanellaEventsEdits ?? 0;
+  const items = await listItems(s.from, s.to, s.cursor);
+  // As for a full read: an edit of the app's own may be newer than these.
+  if ((globalThis.__campanellaEventsEdits ?? 0) !== edits || globalThis.__campanellaEvents !== s) return false;
+  const byId = new Map(s.events.map((e) => [e.id, e]));
+  let changed = false;
+  for (const item of items) {
+    if (!item.id) continue;
+    const ev = normalize(item);
+    const old = byId.get(item.id);
+    if (ev && ev.date < s.to && ev.endDate >= s.from) {
+      if (old && JSON.stringify(old) === JSON.stringify(ev)) continue;
+      byId.set(ev.id, ev);
+      changed = true;
+    } else if (old) {
+      // Deleted, or moved out of the window.
+      byId.delete(item.id);
+      changed = true;
+    }
+  }
+  s.cursor = next;
+  s.syncedAt = Date.now();
+  if (changed) {
+    s.events = [...byId.values()].sort(byStart);
+    bump();
+  }
+  return changed;
 }
 
 /** Keep the snapshot in step with a change the app just made. */
@@ -211,7 +282,7 @@ export function eventsOnDay(events: CalEvent[], day: DateStr): CalEvent[] {
 export async function fetchEvent(eventId: string): Promise<CalEvent> {
   const id = calendarId();
   return withGoogle(async (api) => {
-    const res = await api.events.get({ calendarId: id, eventId, timeZone: APP_TZ });
+    const res = await api.events.get({ calendarId: id, eventId, timeZone: APP_TZ, fields: EVENT_FIELDS });
     const n = normalize(res.data);
     if (!n) throw new NotFoundError("Questo evento è stato cancellato.");
     return n;
@@ -268,6 +339,7 @@ export async function createEvent(e: NewEvent): Promise<CalEvent> {
         description: buildDescription(e.text ?? "", e.meta ?? null) || undefined,
         ...timing(e),
       },
+      fields: EVENT_FIELDS,
     });
     const ev = normalize(res.data)!;
     cachePut(ev);
@@ -282,11 +354,11 @@ export async function createEvent(e: NewEvent): Promise<CalEvent> {
 export async function updateMeta(eventId: string, fn: (meta: Meta, ev: CalEvent) => Meta | null): Promise<CalEvent> {
   const id = calendarId();
   return withGoogle(async (api) => {
-    const current = await api.events.get({ calendarId: id, eventId });
+    const current = await api.events.get({ calendarId: id, eventId, fields: EVENT_FIELDS });
     const ev = normalize(current.data);
     if (!ev) throw new NotFoundError("Questo evento è stato cancellato.");
     const description = updateDescription(current.data.description, (m) => fn(m, ev));
-    const res = await api.events.patch({ calendarId: id, eventId, requestBody: { description } });
+    const res = await api.events.patch({ calendarId: id, eventId, requestBody: { description }, fields: EVENT_FIELDS });
     const updated = normalize(res.data)!;
     cachePut(updated);
     return updated;
@@ -300,7 +372,7 @@ export async function patchEvent(
 ): Promise<CalEvent> {
   const id = calendarId();
   return withGoogle(async (api) => {
-    const current = await api.events.get({ calendarId: id, eventId });
+    const current = await api.events.get({ calendarId: id, eventId, fields: EVENT_FIELDS });
     const body: calendar_v3.Schema$Event = {};
     if (patch.title !== undefined) body.summary = patch.title;
     if (patch.colorId !== undefined) body.colorId = patch.colorId;
@@ -312,7 +384,7 @@ export async function patchEvent(
       const meta = metaFn ? metaFn(parsed.meta ?? { v: 1 }) : parsed.meta;
       body.description = buildDescription(text, meta);
     }
-    const res = await api.events.patch({ calendarId: id, eventId, requestBody: body });
+    const res = await api.events.patch({ calendarId: id, eventId, requestBody: body, fields: EVENT_FIELDS });
     const updated = normalize(res.data)!;
     cachePut(updated);
     return updated;

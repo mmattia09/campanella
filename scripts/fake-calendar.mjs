@@ -59,12 +59,14 @@ const TIMETABLE = [
 ];
 const PERIODS = ["08:00", "09:00", "10:00", "11:00", "12:00", "13:00"];
 
+const now = () => new Date().toISOString();
+
 function seed() {
   const today = ymd(new Date());
   const events = new Map();
   const add = (e) => {
     const id = e.id ?? randomUUID().replaceAll("-", "");
-    events.set(id, { kind: "calendar#event", status: "confirmed", htmlLink: `https://calendar.google.com/fake/${id}`, ...e, id });
+    events.set(id, { kind: "calendar#event", status: "confirmed", htmlLink: `https://calendar.google.com/fake/${id}`, updated: now(), ...e, id });
     return id;
   };
   const timed = (day, from, to) => ({ start: { dateTime: rome(day, from), timeZone: TZ }, end: { dateTime: rome(day, to), timeZone: TZ } });
@@ -143,10 +145,20 @@ function seed() {
 
 const events = seed();
 
+/**
+ * Like Google: deleted events stay as "cancelled" and are listed only with
+ * showDeleted or updatedMin (changes since then, deletions included).
+ */
 function list(url) {
   const min = Date.parse(url.searchParams.get("timeMin") ?? "1970-01-01T00:00:00Z");
   const max = Date.parse(url.searchParams.get("timeMax") ?? "2100-01-01T00:00:00Z");
-  const items = [...events.values()].filter((e) => startMs(e) < max && endMs(e) > min).sort((a, b) => startMs(a) - startMs(b));
+  const since = url.searchParams.get("updatedMin");
+  const deleted = !!since || url.searchParams.get("showDeleted") === "true";
+  const items = [...events.values()]
+    .filter((e) => startMs(e) < max && endMs(e) > min)
+    .filter((e) => (deleted || e.status !== "cancelled") && (!since || e.updated >= new Date(since).toISOString()))
+    .sort((a, b) => startMs(a) - startMs(b));
+  console.log(`list ${since ? `changes since ${since}` : "full"}: ${items.length} events`);
   return { kind: "calendar#events", timeZone: TZ, items };
 }
 
@@ -181,20 +193,20 @@ async function handle(req, res) {
   if (!id && req.method === "GET") return send(res, 200, list(url));
   if (!id && req.method === "POST") {
     const ev = clean({ ...(await body(req)), id: randomUUID().replaceAll("-", "") });
-    events.set(ev.id, { kind: "calendar#event", status: "confirmed", htmlLink: `https://calendar.google.com/fake/${ev.id}`, ...ev });
+    events.set(ev.id, { kind: "calendar#event", status: "confirmed", htmlLink: `https://calendar.google.com/fake/${ev.id}`, ...ev, updated: now() });
     return send(res, 200, events.get(ev.id));
   }
   const ev = events.get(id);
-  if (!ev) return send(res, 404, { error: { code: 404, message: "Not Found" } });
+  if (!ev || (ev.status === "cancelled" && req.method !== "GET")) return send(res, 404, { error: { code: 404, message: "Not Found" } });
   if (req.method === "GET") return send(res, 200, ev);
   if (req.method === "PATCH" || req.method === "PUT") {
     const patch = await body(req);
-    const next = clean({ ...ev, ...patch, id, start: { ...ev.start, ...patch.start }, end: { ...ev.end, ...patch.end } });
+    const next = clean({ ...ev, ...patch, id, start: { ...ev.start, ...patch.start }, end: { ...ev.end, ...patch.end }, updated: now() });
     events.set(id, next);
     return send(res, 200, next);
   }
   if (req.method === "DELETE") {
-    events.delete(id);
+    events.set(id, { ...ev, status: "cancelled", updated: now() });
     return send(res, 204);
   }
   return send(res, 405, { error: { code: 405, message: "Method not allowed" } });
