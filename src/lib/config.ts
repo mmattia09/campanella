@@ -1,7 +1,8 @@
 import "server-only";
 import { kvGet, kvSet } from "./db";
 import { DEFAULT_COLORS, type ColorRoles } from "./colors";
-import { defaultSchedule, ScheduleSchema, type Schedule } from "./schedule";
+import { defaultSchedule, type Schedule } from "./schedule";
+import { ScheduleSchema } from "./schedule-schema";
 
 export type CalendarChoice = { id: string; name: string; color?: string | null };
 

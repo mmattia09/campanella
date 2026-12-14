@@ -3,24 +3,15 @@
  * of each "ora". Subjects are not stored here — they are the lesson events in
  * the calendar.
  */
-import { z } from "zod";
 import { fromMinutes, toMinutes, type TimeStr } from "./time";
 
-const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+// Validation lives in schedule-schema.ts, so the client components using
+// these helpers don't ship zod to the browser.
 
-export const PeriodSchema = z.object({ start: time, end: time });
-export const DayScheduleSchema = z.object({
-  enabled: z.boolean(),
-  entry: time.optional(),
-  exit: time.optional(),
-  periods: z.array(PeriodSchema).max(15),
-});
+export type Period = { start: TimeStr; end: TimeStr };
+export type DaySchedule = { enabled: boolean; entry?: TimeStr; exit?: TimeStr; periods: Period[] };
 /** Index 0 = Monday … 6 = Sunday. */
-export const ScheduleSchema = z.array(DayScheduleSchema).length(7);
-
-export type Period = z.infer<typeof PeriodSchema>;
-export type DaySchedule = z.infer<typeof DayScheduleSchema>;
-export type Schedule = z.infer<typeof ScheduleSchema>;
+export type Schedule = DaySchedule[];
 
 function hourly(start: string, count: number): Period[] {
   const s = toMinutes(start);
