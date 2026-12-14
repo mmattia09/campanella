@@ -358,7 +358,7 @@ export function SessionPlanner({ task, schedule, token }: { task: TaskProgress; 
           {afterSchool && <p className="px-1 text-xs text-muted">Quel giorno la scuola finisce alle {afterSchool}.</p>}
         </div>
       </div>
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <span className="label">Ore</span>
           <HoursStepper value={hours} onChange={setHours} min={0.25} max={8} />
