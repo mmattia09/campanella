@@ -1,8 +1,6 @@
 import { redirect } from "next/navigation";
 import { Bell } from "lucide-react";
-import { PasskeyLoginButton } from "@/components/passkeys";
 import { env } from "@/lib/env";
-import { countPasskeys } from "@/lib/passkeys";
 import { getUser } from "@/lib/session";
 
 export const metadata = { title: "Accedi" };
@@ -49,7 +47,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <a href="/api/auth/login" className={`btn-primary w-full py-3.5 text-base ${configured ? "" : "pointer-events-none opacity-50"}`} aria-disabled={!configured}>
         Accedi con Google
       </a>
-      {countPasskeys() > 0 && <PasskeyLoginButton />}
       <p className="text-xs text-muted">
         Campanella legge l&apos;elenco dei tuoi calendari e modifica solo gli eventi del calendario della scuola che sceglierai.
       </p>

@@ -7,7 +7,7 @@ import { todayRome } from "@/lib/time";
 export const dynamic = "force-dynamic";
 
 /**
- * Download the SQLite database: Google tokens, passkeys, settings and inbox.
+ * Download the SQLite database: Google tokens, settings and inbox.
  * The signed-in owner, or a script whose token has the `backup` scope.
  */
 export async function GET(req: NextRequest) {

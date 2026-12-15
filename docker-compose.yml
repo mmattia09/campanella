@@ -20,7 +20,7 @@ services:
     ports:
       - "${APP_PORT:-3000}:3000"
     volumes:
-      # OAuth tokens, settings, passkeys and the inbox. School data lives in Google Calendar.
+      # OAuth tokens, settings and the inbox. School data lives in Google Calendar.
       - campanella-data:/data
 
 volumes:

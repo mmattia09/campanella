@@ -16,7 +16,7 @@ function sign(payload: string): string {
 
 /**
  * HMAC-signed, expiring value for a cookie. `purpose` keeps one kind of
- * cookie (e.g. a WebAuthn challenge) from being replayed as another.
+ * cookie from being replayed as another.
  */
 export function sealValue(purpose: string, data: Record<string, unknown>, ttlSeconds: number): string {
   const payload = Buffer.from(JSON.stringify({ ...data, purpose, exp: Date.now() + ttlSeconds * 1000 })).toString("base64url");

@@ -20,9 +20,8 @@ pnpm check        # all of the above, run before every push
 
 - **Source of truth is Google Calendar.** Never add tables for school data.
   SQLite (`src/lib/db.ts`, `node:sqlite`) holds only: `kv` (owner, chosen
-  calendar, timetable, colours, WebAuthn user handle), `oauth` (single row of
-  tokens), `passkeys`, `api_tokens` (hashed, scoped bearer tokens for `/api/*`,
-  `src/lib/api-tokens.ts`), `inbox`.
+  calendar, timetable, colours), `oauth` (single row of tokens), `api_tokens`
+  (hashed, scoped bearer tokens for `/api/*`, `src/lib/api-tokens.ts`), `inbox`.
 - **Event description block** (`src/lib/meta.ts`): app data is JSON between
   `--- campanella ---` and `--- /campanella ---`. Always go through
   `updateDescription`/`buildDescription`; never write a description by hand —
@@ -64,10 +63,9 @@ pnpm check        # all of the above, run before every push
   current page: `run(fn, { after })`); each returns `ActionResult`
   (`{ok:true,data}` or a `Failure`) instead of throwing, and authorises via
   session or an inbox organise token (`authorize(token)`).
-- Sign-in: Google OAuth (`src/app/api/auth/*`) or passkey
-  (`src/app/passkey-actions.ts`, `src/lib/passkeys.ts`, SimpleWebAuthn). Both end
-  in the same `createSessionValue` cookie for the owner. Signed cookies go through
-  `sealValue`/`unsealValue` with a distinct `purpose` each.
+- Sign-in: Google OAuth only (`src/app/api/auth/*`), ending in the
+  `createSessionValue` cookie for the owner (passkeys were removed in 0.4.0).
+  Signed cookies go through `sealValue`/`unsealValue` with a distinct `purpose` each.
 - Pages in `src/app/(app)` require the session (layout calls `requireUser`);
   `src/proxy.ts` only does a cheap cookie-presence redirect. Public:
   `/login`, `/organizza/[token]`, `/api/*` (own auth).

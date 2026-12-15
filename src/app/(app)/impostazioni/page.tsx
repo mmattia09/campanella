@@ -2,13 +2,11 @@ import Link from "next/link";
 import { ChevronRight, Download } from "lucide-react";
 import { ColorSettings, CopyField, DisconnectButton } from "@/components/settings";
 import { ApiTokenManager } from "@/components/api-tokens";
-import { PasskeyManager } from "@/components/passkeys";
 import { PageHeader } from "@/components/ui";
 import { getCalendar, getColors, getSchedule } from "@/lib/config";
 import { env } from "@/lib/env";
 import { listTokens } from "@/lib/api-tokens";
 import { getOAuthRow, googleStatus } from "@/lib/google";
-import { listPasskeys } from "@/lib/passkeys";
 import { entryOf, exitOf } from "@/lib/schedule";
 import { requireUser } from "@/lib/session";
 import { WEEKDAYS_SHORT } from "@/lib/time";
@@ -78,20 +76,11 @@ export default async function SettingsPage() {
         </div>
       </section>
 
-      <section id="passkey">
-        <h2 className="section-title">Passkey</h2>
-        <div className="card p-4">
-          <PasskeyManager
-            passkeys={listPasskeys().map((p) => ({ id: p.id, name: p.name, createdAt: p.createdAt, lastUsedAt: p.lastUsedAt, backedUp: p.backedUp }))}
-          />
-        </div>
-      </section>
-
       <section id="backup">
         <h2 className="section-title">Backup</h2>
         <div className="card space-y-3 p-4 text-sm">
           <p className="text-muted">
-            Scarica il database di Campanella: collegamento a Google, passkey, impostazioni e inbox. Verifiche, eventi e compiti sono già al sicuro su
+            Scarica il database di Campanella: collegamento a Google, impostazioni e inbox. Verifiche, eventi e compiti sono già al sicuro su
             Google Calendar. Il file contiene l&apos;accesso al tuo calendario: tienilo in un posto privato.
           </p>
           <a href="/api/backup" download className="btn-secondary w-full">
