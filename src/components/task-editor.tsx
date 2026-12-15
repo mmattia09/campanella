@@ -2,13 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CalendarPlus, Check, Link2, Minus, Plus, Trash2, X } from "lucide-react";
+import { CalendarPlus, Check, Link2, Minus, Pencil, Plus, Trash2, X } from "lucide-react";
 import {
   dayEvents,
   editTask,
   newTask,
   organizeInbox,
-  planSession,
   removeTask,
   toggleTaskDone,
   unplanSession,
@@ -17,13 +16,13 @@ import {
 } from "@/app/actions";
 import { colorHex } from "@/lib/colors";
 import type { TaskProgress } from "@/lib/event-model";
-import { dayOf, exitOf, type Schedule } from "@/lib/schedule";
-import { addDays, diffDays, formatDateShort, formatHours, relativeDay, todayRome, weekdayOf, type DateStr } from "@/lib/time";
+import { addDays, formatDateShort, formatHours, relativeDay, todayRome, WEEKDAYS_SHORT, weekdayOf, type DateStr } from "@/lib/time";
 import { SessionCheck } from "./event-actions";
 import { useLeave } from "./drawer";
 import { useFailedDraft } from "./use-failed-draft";
 import { useAction } from "./use-action";
 import { ErrorNote, Spinner } from "./ui";
+import { Progress } from "./task-row";
 
 /* ------------------------------------------------------------ fields */
 
@@ -85,7 +84,7 @@ export function TaskFieldsForm({ value, onChange, subjects }: { value: TaskField
 
 /* ------------------------------------------------------------ pickers */
 
-function useDayEvents(date: DateStr | null, token?: string) {
+export function useDayEvents(date: DateStr | null, token?: string) {
   const [state, setState] = useState<{ date: string; events: DayEvent[] | null; error: string | null }>({ date: "", events: null, error: null });
   useEffect(() => {
     if (!date) return;
@@ -275,167 +274,113 @@ export function OrganizeForm({ token, inboxId, initial, subjects }: { token?: st
 export function SessionList({ task, token }: { task: TaskProgress; token?: string }) {
   const today = todayRome();
   const { pending, exec, error } = useAction();
-  if (task.sessions.length === 0) return <p className="px-4 py-3 text-sm text-muted">Nessuna sessione pianificata.</p>;
+  if (task.sessions.length === 0) return <p className="px-4 py-4 text-sm text-muted">Nessuna sessione ancora: pianificane una qui sotto.</p>;
   return (
     <>
-      {task.sessions.map((s) => (
-        <div key={s.eventId} className="flex items-center gap-3 px-4 py-3">
-          <SessionCheck eventId={s.eventId} taskId={task.id} done={!!s.done} token={token} />
-          <span className="min-w-0 flex-1">
-            <span className={`block font-medium first-letter:uppercase ${s.done ? "text-muted line-through" : ""}`}>
-              {relativeDay(s.date, today)}
-              {s.start ? ` · ${s.start}` : ""}
+      {task.sessions.map((s) => {
+        const late = !s.done && s.past;
+        return (
+          <div key={s.eventId} className="flex items-center gap-3 px-4 py-2.5">
+            <SessionCheck eventId={s.eventId} taskId={task.id} done={!!s.done} token={token} />
+            <span className={`flex w-11 shrink-0 flex-col items-center rounded-lg py-0.5 ${s.date === today ? "bg-accent-soft text-accent" : "bg-surface-2"}`}>
+              <span className="text-[10px] font-semibold uppercase leading-tight">{WEEKDAYS_SHORT[weekdayOf(s.date) - 1]}</span>
+              <span className="text-[15px] font-bold leading-tight tabular-nums">{Number(s.date.slice(8))}</span>
             </span>
-            <span className="block truncate text-[13px] text-muted">{s.eventTitle}</span>
-          </span>
-          <span className="text-sm font-medium tabular-nums">{formatHours(s.hours)}</span>
-          <button
-            aria-label="Togli sessione"
-            className="rounded-full p-1.5 text-muted active:bg-surface-2 hover:bg-surface-2"
-            disabled={pending}
-            onClick={() => exec(() => unplanSession(s.eventId, task.id, token))}
-          >
-            <X className="size-4" />
-          </button>
-        </div>
-      ))}
+            <span className="min-w-0 flex-1">
+              <span className={`block font-medium tabular-nums ${s.done ? "text-muted line-through" : ""}`}>
+                {s.start ? `${s.start}–${s.end}` : relativeDay(s.date, today)}
+                <span className="font-normal text-muted"> · {formatHours(s.hours)}</span>
+              </span>
+              <span className={`block truncate text-[13px] ${late ? "text-danger" : "text-muted"}`}>{late ? "Passata: fatta?" : s.eventTitle}</span>
+            </span>
+            <button
+              aria-label="Togli sessione"
+              title="Togli sessione"
+              className="rounded-full p-1.5 text-muted transition hover:bg-surface-2 hover:text-danger active:bg-surface-2"
+              disabled={pending}
+              onClick={() => exec(() => unplanSession(s.eventId, task.id, token))}
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+        );
+      })}
       {error && <div className="px-4 pb-3"><ErrorNote error={error} /></div>}
     </>
   );
 }
 
-/**
- * Add a session: pick a day, then either an existing "compiti" block of that
- * day or a new event at a chosen time, and how many hours.
- */
-export function SessionPlanner({ task, schedule, token }: { task: TaskProgress; schedule: Schedule; token?: string }) {
-  const { pending, error, reconnect, exec } = useAction();
-  const today = todayRome();
-  const [date, setDate] = useState<DateStr>(today);
-  const [hours, setHours] = useState(Math.min(Math.max(task.remaining, 0.25), 2));
-  const [blockId, setBlockId] = useState<string | null>(null);
-  const day = dayOf(schedule, weekdayOf(date));
-  const afterSchool = day.enabled ? exitOf(day) : null;
-  const [start, setStart] = useState("15:00");
-  const { events, loading } = useDayEvents(date, token);
-  const blocks = events?.filter((e) => e.block) ?? [];
-
-  function chooseDate(d: DateStr) {
-    setDate(d);
-    setBlockId(null);
-    const dd = dayOf(schedule, weekdayOf(d));
-    const exit = dd.enabled ? exitOf(dd) : null;
-    if (exit) {
-      const [h, m] = exit.split(":").map(Number);
-      const t = Math.max(15 * 60, h * 60 + m + 90);
-      setStart(`${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`);
-    }
-  }
-
-  function add() {
-    exec(() =>
-      planSession(task.id, blockId ? { mode: "block", eventId: blockId, hours } : { mode: "new", date, start, hours }, token),
-    () => setHours(0.5));
-  }
-
-  return (
-    <div className="space-y-3">
-      <div>
-        <span className="label">Giorno</span>
-        <DayChips value={date} onChange={chooseDate} days={Math.max(3, Math.min(21, 1 + Math.max(0, diffDays(today, task.dueDate))))} />
-      </div>
-      <div>
-        <span className="label">Quando</span>
-        {loading && (
-          <p className="flex items-center gap-2 py-1 text-sm text-muted">
-            <Spinner /> Cerco i blocchi compiti…
-          </p>
-        )}
-        <div className="space-y-1.5">
-          {blocks.map((b) => (
-            <button
-              type="button"
-              key={b.id}
-              onClick={() => setBlockId(b.id)}
-              className={`flex w-full items-center gap-2 rounded-xl border px-3 py-2.5 text-left ${blockId === b.id ? "border-accent bg-accent-soft" : "border-border bg-surface"}`}
-            >
-              <span className="size-2.5 shrink-0 rounded-full" style={{ background: colorHex(b.colorId, "#33b679") }} />
-              <span className="min-w-0 flex-1 truncate font-medium">{b.title}</span>
-              <span className="text-sm text-muted">
-                {b.start}–{b.end}
-              </span>
-            </button>
-          ))}
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={() => setBlockId(null)}
-            className={`flex items-center gap-2 rounded-xl border px-3 py-2 ${blockId === null ? "border-accent bg-accent-soft" : "border-border bg-surface"}`}
-          >
-            <span className="flex-1 font-medium">Nuova sessione alle</span>
-            <input type="time" className="input w-28 py-1.5" value={start} onChange={(e) => { setStart(e.target.value); setBlockId(null); }} />
-          </div>
-          {afterSchool && <p className="px-1 text-xs text-muted">Quel giorno la scuola finisce alle {afterSchool}.</p>}
-        </div>
-      </div>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <span className="label">Ore</span>
-          <HoursStepper value={hours} onChange={setHours} min={0.25} max={8} />
-        </div>
-        <button type="button" className="btn-primary" disabled={pending} onClick={add}>
-          {pending ? <Spinner /> : <Plus className="size-4" />} Aggiungi
-        </button>
-      </div>
-      <ErrorNote error={error} reconnect={reconnect} />
-    </div>
-  );
-}
-
 /* ------------------------------------------------------------ edit / done / delete */
 
+/** Progress, done / edit / delete: the top of a task's page. */
 export function TaskControls({ task, subjects, token }: { task: TaskProgress; subjects: string[]; token?: string }) {
   const leave = useLeave();
   const { pending, error, reconnect, exec } = useAction();
   const [editing, setEditing] = useState(false);
   const [fields, setFields] = useState<TaskFields>({ title: task.title, subject: task.subject ?? "", due: task.due ?? task.dueDate, hours: task.hours, notes: task.notes ?? "" });
 
-  return (
-    <div className="space-y-3">
-      {editing ? (
-        <div className="card space-y-3 p-4">
-          <TaskFieldsForm value={fields} onChange={setFields} subjects={subjects} />
-          <div className="grid grid-cols-2 gap-2">
-            <button className="btn-secondary" onClick={() => setEditing(false)}>
-              Annulla
-            </button>
-            <button className="btn-primary" disabled={pending} onClick={() => exec(() => editTask(task.eventId, task.id, fields, token), () => setEditing(false))}>
-              {pending && <Spinner />} Salva
-            </button>
-          </div>
-        </div>
-      ) : (
+  if (editing) {
+    return (
+      <div className="card animate-[rise_200ms_ease-out] space-y-3 p-4">
+        <TaskFieldsForm value={fields} onChange={setFields} subjects={subjects} />
+        <ErrorNote error={error} reconnect={reconnect} />
         <div className="grid grid-cols-2 gap-2">
-          <button className="btn-secondary" disabled={pending} onClick={() => exec(() => toggleTaskDone(task.eventId, task.id, !task.done, token))}>
-            {pending ? <Spinner /> : <Check className="size-4" />} {task.done ? "Riapri" : "Fatto"}
+          <button className="btn-secondary" onClick={() => setEditing(false)}>
+            Annulla
           </button>
-          <button className="btn-secondary" onClick={() => setEditing(true)}>
-            Modifica
+          <button className="btn-primary" disabled={pending} onClick={() => exec(() => editTask(task.eventId, task.id, fields, token), () => setEditing(false))}>
+            {pending && <Spinner />} Salva
           </button>
         </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="card overflow-hidden">
+      {task.hours > 0 && (
+        <div className="space-y-2 p-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-[15px] font-semibold tabular-nums">
+              {formatHours(task.doneHours)} <span className="font-normal text-muted">fatte su</span> {formatHours(task.hours)}
+            </span>
+            <span className={`text-sm ${task.remaining > 0 && !task.complete ? "font-medium text-accent" : "text-muted"}`}>
+              {task.complete ? "completato" : task.remaining > 0 ? `${formatHours(task.remaining)} da pianificare` : "tutto pianificato"}
+            </span>
+          </div>
+          <Progress value={task.doneHours} max={task.hours} />
+        </div>
       )}
-      {!token && !editing && (
+      <div className={`flex gap-2 p-2 ${task.hours > 0 ? "border-t border-border" : ""}`}>
         <button
-          className="btn-ghost w-full text-danger"
+          className={`btn flex-1 ${task.done ? "border border-border bg-surface hover:bg-surface-2" : "bg-ok/15 text-ok hover:bg-ok/25"}`}
           disabled={pending}
-          onClick={() => {
-            if (confirm("Eliminare il compito e le sue sessioni dal calendario?")) exec(() => removeTask(task.id), () => leave("/compiti"));
-          }}
+          onClick={() => exec(() => toggleTaskDone(task.eventId, task.id, !task.done, token))}
         >
-          <Trash2 className="size-4" /> Elimina compito
+          {pending ? <Spinner /> : <Check className="size-4" strokeWidth={2.5} />} {task.done ? "Riapri" : "Segna fatto"}
         </button>
+        <button className="btn-secondary flex-1" onClick={() => setEditing(true)}>
+          <Pencil className="size-4" /> Modifica
+        </button>
+        {!token && (
+          <button
+            className="btn-ghost px-3 hover:text-danger"
+            disabled={pending}
+            aria-label="Elimina compito"
+            title="Elimina compito"
+            onClick={() => {
+              if (confirm("Eliminare il compito e le sue sessioni dal calendario?")) exec(() => removeTask(task.id), () => leave("/compiti"));
+            }}
+          >
+            <Trash2 className="size-4" />
+          </button>
+        )}
+      </div>
+      {error && (
+        <div className="px-4 pb-3">
+          <ErrorNote error={error} reconnect={reconnect} />
+        </div>
       )}
-      <ErrorNote error={error} reconnect={reconnect} />
     </div>
   );
 }
