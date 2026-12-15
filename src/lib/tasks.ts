@@ -2,7 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { getColors } from "./config";
 import { collectTasks, isHomeworkBlock, type TaskProgress } from "./event-model";
-import { createEvent, deleteEvent, fetchEvent, listEvents, patchEvent, updateMeta } from "./events";
+import { createEvent, deleteEvent, readEvent, listEvents, patchEvent, updateMeta } from "./events";
 import { GoogleError } from "./google";
 import type { Task } from "./meta";
 import { addDays, fromMinutes, todayRome, toMinutes, type DateStr, type TimeStr } from "./time";
@@ -77,7 +77,7 @@ export async function updateTask(eventId: string, taskId: string, patch: Partial
 export async function deleteTask(task: TaskProgress) {
   // Sessions first: dedicated session events go, shared blocks just lose the allocation.
   for (const s of task.sessions) await removeSession(s.eventId, task.id);
-  const ev = await fetchEvent(task.eventId);
+  const ev = await readEvent(task.eventId);
   const others = (ev.meta?.tasks ?? []).filter((t) => t.id !== task.id);
   if (ev.meta?.kind === "compito" && others.length === 0) {
     await deleteEvent(task.eventId);
@@ -125,7 +125,7 @@ export async function setSessionDone(eventId: string, taskId: string, done: bool
 }
 
 export async function removeSession(eventId: string, taskId: string) {
-  const ev = await fetchEvent(eventId);
+  const ev = await readEvent(eventId);
   if (!ev.meta?.allocations?.some((a) => a.taskId === taskId)) return;
   const rest = ev.meta.allocations.filter((a) => a.taskId !== taskId);
   if (ev.meta?.kind === "sessione" && rest.length === 0) {

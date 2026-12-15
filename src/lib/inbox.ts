@@ -70,6 +70,11 @@ export function markOrganized(id: string, eventId: string, taskId: string) {
     .run(eventId, taskId, new Date().toISOString(), id);
 }
 
+/** Back to the inbox: its task never reached Google Calendar. */
+export function unmarkOrganized(id: string) {
+  db().prepare("UPDATE inbox SET event_id = NULL, task_id = NULL, organized_at = NULL WHERE id = ?").run(id);
+}
+
 export function deleteInboxItem(id: string) {
   db().prepare("DELETE FROM inbox WHERE id = ?").run(id);
 }

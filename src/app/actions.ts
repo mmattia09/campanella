@@ -4,18 +4,25 @@ import { refresh, revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getColors, getSchedule, setCalendar, setColors, setSchedule } from "@/lib/config";
 import { GOOGLE_COLORS } from "@/lib/colors";
-import { eventsOnDay, eventsVersion, forgetEvents, listCalendars, listEvents, createEvent, deleteEvent, patchEvent, syncEvents, updateMeta, fetchEvent } from "@/lib/events";
+import { eventsOnDay, eventsVersion, forgetEvents, listCalendars, listEvents, createEvent, deleteEvent, patchEvent, syncEvents, updateMeta, readEvent } from "@/lib/events";
 import { describeCut, isHomeworkBlock, lessonCuts, lowerFirst, replacesLessons, type CalEvent } from "@/lib/event-model";
 import { deleteTokens } from "@/lib/google";
-import { deleteInboxItem as dbDeleteInbox, inboxById, inboxByToken, markOrganized, updateInboxFields } from "@/lib/inbox";
+import { deleteInboxItem as dbDeleteInbox, inboxById, inboxByToken, markOrganized, unmarkOrganized, updateInboxFields } from "@/lib/inbox";
 import { toFailure, type Failure } from "@/lib/load";
 import { dayOf, inferSchedule, periodsRange, validateDay, type Schedule } from "@/lib/schedule";
 import { ScheduleSchema } from "@/lib/schedule-schema";
 import { getUser } from "@/lib/session";
 import { addSession, createTask, deleteTask, loadTask, removeSession, setSessionDone, updateTask } from "@/lib/tasks";
 import { addDays, isDateStr, isTimeStr, todayRome, toMinutes, weekdayOf } from "@/lib/time";
+import { ifSaveFails, withWrites, writeInline } from "@/lib/writes";
 
-export type ActionResult<T = null> = { ok: true; data: T } | Failure;
+/**
+ * `batch`: the Google writes the action queued (see writes.ts). They reach
+ * Google after the answer; the browser follows them through /api/sync.
+ * `version`: the events' version the refreshed page shows, so the browser
+ * doesn't reload it again for the action's own changes.
+ */
+export type ActionResult<T = null> = { ok: true; data: T; batch?: string; version?: number } | Failure;
 
 /**
  * Every action is authorised either by the signed-in session or, for the
@@ -26,6 +33,8 @@ async function authorize(token?: string | null): Promise<{ inboxId?: string; tas
   if (token) {
     const item = inboxByToken(token);
     if (!item) throw new Error("Link di organizzazione non valido o già usato.");
+    // The organise page has no way to hear of a failure later: wait for Google.
+    writeInline();
     return { inboxId: item.id, taskId: item.task_id };
   }
   if (!(await getUser())) throw new Error("Sessione scaduta: accedi di nuovo.");
@@ -40,11 +49,12 @@ async function authorize(token?: string | null): Promise<{ inboxId?: string; tas
  */
 async function run<T>(fn: () => Promise<T>, opts: { after?: "page" | "all" | "none" } = {}): Promise<ActionResult<T>> {
   try {
-    const data = await fn();
+    const { value: data, batch } = await withWrites(fn);
     const after = opts.after ?? "page";
     if (after === "page") refresh();
     else if (after === "all") revalidatePath("/", "layout");
-    return { ok: true, data };
+    const version = after === "none" ? undefined : eventsVersion();
+    return { ok: true, data, ...(batch && { batch }), ...(version !== undefined && { version }) };
   } catch (e) {
     return toFailure(e);
   }
@@ -206,7 +216,7 @@ async function cutLessons(ev: CalEvent): Promise<void> {
 export async function replaceLessons(eventId: string): Promise<ActionResult> {
   return run(async () => {
     await authorize();
-    await cutLessons(await fetchEvent(eventId));
+    await cutLessons(await readEvent(eventId));
     return null;
   });
 }
@@ -226,7 +236,7 @@ export async function setOutcome(
     await authorize();
     const at = new Date().toISOString();
     if (status !== "spostato") {
-      const ev = await fetchEvent(eventId);
+      const ev = await readEvent(eventId);
       if (status === "no" && replacesLessons(ev)) {
         await deleteEvent(eventId);
         return { deleted: true };
@@ -237,7 +247,7 @@ export async function setOutcome(
     }
     if (!moveTo) throw new Error("Indica dove è stato spostato.");
     const slot = resolveSlot(moveTo);
-    const ev = await fetchEvent(eventId);
+    const ev = await readEvent(eventId);
     await patchEvent(eventId, { date: slot.date, start: slot.start, end: slot.end }, (m) => ({
       ...m,
       kind: m.kind ?? kindOf(ev),
@@ -261,7 +271,7 @@ export async function clearOutcome(eventId: string): Promise<ActionResult> {
 export async function removeEvent(eventId: string): Promise<ActionResult> {
   return run(async () => {
     await authorize();
-    const ev = await fetchEvent(eventId);
+    const ev = await readEvent(eventId);
     if (!ev.meta?.kind) throw new Error("Puoi cancellare da qui solo gli eventi creati con Campanella.");
     await deleteEvent(eventId);
     return null;
@@ -394,12 +404,16 @@ export async function organizeInbox(
   return run(async () => {
     const item = ref.token ? inboxByToken(ref.token) : ref.id ? inboxById(ref.id) : null;
     if (!item) throw new Error("Elemento dell'inbox non trovato.");
-    if (!ref.token) await authorize();
+    if (ref.token) writeInline();
+    else await authorize();
     if (item.organized_at && item.event_id && item.task_id) return { eventId: item.event_id, taskId: item.task_id };
     const f = cleanFields(fields);
     updateInboxFields(item.id, { title: f.title, subject: f.subject ?? null, due: f.due ?? null, notes: f.notes ?? null, hours: f.hours });
     const { eventId, task } = await createTask(f, anchorEventId);
+    // Organised now, like the task it became; back in the inbox if Google
+    // refuses the task.
     markOrganized(item.id, eventId, task.id);
+    ifSaveFails(() => unmarkOrganized(item.id));
     return { eventId, taskId: task.id };
   });
 }
