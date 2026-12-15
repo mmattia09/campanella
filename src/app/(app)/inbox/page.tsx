@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { DeleteInboxButton } from "@/components/inbox-actions";
-import { Empty, PageHeader } from "@/components/ui";
+import { Empty, PageHeader, SubjectTag } from "@/components/ui";
 import { listInbox } from "@/lib/inbox";
 import { formatDateShort, formatHours, relativeDay, toRome } from "@/lib/time";
 
@@ -24,11 +24,13 @@ export default function InboxPage() {
         <div className="card divide-y divide-border">
           {items.map((i) => (
             <div key={i.id} className="flex items-center gap-1 pr-2">
-              <Link href={`/inbox/${i.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 active:bg-surface-2 hover:bg-surface-2">
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{i.title}</span>
+              <Link href={`/inbox/${i.id}`} className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 active:bg-surface-2 transition-colors hover:bg-surface-2">
+                <span className="min-w-0 flex-1 space-y-1">
+                  <span className="flex min-w-0 items-center gap-2">
+                    {i.subject && <SubjectTag subject={i.subject} />}
+                    <span className="min-w-0 truncate font-medium">{i.title}</span>
+                  </span>
                   <span className="flex flex-wrap gap-x-2 text-[13px] text-muted">
-                    {i.subject && <span>{i.subject}</span>}
                     {i.due && <span>per {formatDateShort(i.due)}</span>}
                     {i.hours ? <span>{formatHours(i.hours)}</span> : null}
                     <span>aggiunto {relativeDay(toRome(i.created_at).date)}</span>
