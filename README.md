@@ -82,8 +82,13 @@ API on the server; the browser never sees a Google token. Pages read from an
 in-memory copy of the calendar (about two months back and six ahead), so moving
 between them doesn't wait for Google: after each navigation the app checks
 Google in the background (at most every 20 seconds) and re-renders only if
-something changed, and **Aggiorna** reads it right away. The app's own changes
-update the copy as they are made.
+something changed, and **Aggiorna** reads it right away.
+
+Saving doesn't wait for Google either: a change shows at once and goes to
+Google right after, in order. If Google refuses it (offline, a revoked
+account), the app says so and reopens the form with what you typed; a change
+made from a list (a task ticked off) goes back to how it was. A save waiting
+for Google is lost if the container restarts in that second or so.
 
 What goes where:
 
@@ -381,6 +386,14 @@ DATABASE_PATH=./data/dev.db GOOGLE_API_ROOT=http://localhost:4010/ pnpm dev
 
 Sign in with a passkey, or make a session cookie for `owner@example.com`.
 `GOOGLE_API_ROOT` is for development only.
+
+Saves reach Google in the background. To see how the app behaves when Google
+is slow or refuses a change:
+
+```bash
+WRITE_DELAY_MS=2000 node scripts/fake-calendar.mjs &     # every write takes 2 s
+curl -X POST http://localhost:4010/fake/fail-next        # the next write fails
+```
 
 Before pushing, make sure these pass — CI runs the same checks:
 

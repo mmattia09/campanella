@@ -34,15 +34,28 @@ pnpm check        # all of the above, run before every push
 - `src/lib/google.ts` — OAuth client, token persistence, `withGoogle()` maps
   failures to `ReconnectError` (token gone → reconnect UI) or `GoogleError`
   (Italian user-facing message). `SetupError` = no calendar chosen.
-- `src/lib/events.ts` — Calendar CRUD, `normalize()` to `CalEvent`. Mutations
-  read-modify-write with `fetchEvent` (uncached); `getEvent`/`listEvents` are
+- `src/lib/events.ts` — Calendar CRUD, `normalize()` to `CalEvent`. Actions
+  decide on the latest state with `readEvent` (the snapshot, else Google; never
+  `getEvent`, which is cached per request); `getEvent`/`listEvents` are
   React-`cache`d per request and read an in-memory snapshot of a window around
   today (`syncEvents`: changes only, via `updatedMin`, with a full read every
   15 minutes, on a new day and from "Aggiorna"; `CalendarSync` asks
   `GET /api/sync` after navigations; mutations update it via
-  `cachePut`/`cacheDrop`). Ask Google only for `EVENT_FIELDS`. The snapshot is
+  `cachePut`/`cacheDrop`, which keep Google's raw events too). Ask Google only
+  for `EVENT_FIELDS`. The snapshot is
   used only while Google is connected. `NotFoundError` (a `GoogleError`) = event
   deleted; `Failure.notFound` lets pages answer 404.
+- **Saves never wait for Google** (`src/lib/writes.ts`): inside an action,
+  `createEvent`/`updateMeta`/`patchEvent`/`deleteEvent` change the snapshot at
+  once and queue the request (one at a time, in order; event ids for new events
+  are chosen by the app). The action's writes form a batch, returned as
+  `ActionResult.batch`; `useAction` hands it to `CalendarSync`, which follows it
+  through `/api/sync?batches=` and, on failure, shows the error and reopens the
+  form with what was typed (`saves.ts`, `useFailedDraft`; forms pass
+  `exec(fn, onOk, { draft })`). After a failure the next sync reads Google in
+  full. SQLite changes made along with Google writes register an undo with
+  `ifSaveFails`. The organise page with a token writes inline (`writeInline`):
+  it has no way to hear of a failure later.
 - `src/lib/event-model.ts` — client-safe types and pure logic: `classify`,
   `layoutDay` (side-by-side columns), `collectTasks` (progress), `needsOutcome`.
 - `src/lib/tasks.ts` — tasks (`meta.tasks` on an event) and sessions
@@ -65,7 +78,8 @@ pnpm check        # all of the above, run before every push
   directly they are full pages. Code that finishes on such a page leaves with
   `useLeave()` (closes the drawer, or navigates on a full page).
 - `scripts/fake-calendar.mjs` + `GOOGLE_API_ROOT`: a fake Calendar API with
-  made-up data for local testing (see README → Development).
+  made-up data for local testing (see README → Development); `WRITE_DELAY_MS`
+  and `POST /fake/fail-next` try slow and failing saves.
 - Pages load Google data with `load()` and render `<GoogleProblem>` on failure —
   don't throw from server components (production hides error messages).
 
