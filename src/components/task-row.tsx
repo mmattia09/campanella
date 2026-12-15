@@ -7,6 +7,7 @@ import { toggleTaskDone } from "@/app/actions";
 import type { TaskProgress } from "@/lib/event-model";
 import { diffDays, formatHours, relativeDay } from "@/lib/time";
 import { useAction } from "./use-action";
+import { SubjectTag } from "./ui";
 
 export function Progress({ value, max }: { value: number; max: number }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
@@ -26,7 +27,7 @@ export function Progress({ value, max }: { value: number; max: number }) {
  * the page shows the server's copy, which has the change before Google does;
  * if Google then refuses it, the next sync puts the page back.
  */
-function useTaskToggle(t: TaskProgress) {
+export function useTaskToggle(t: TaskProgress) {
   const { pending, error, exec } = useAction();
   const [complete, setComplete] = useOptimistic(t.complete);
   const toggle = () => {
@@ -54,12 +55,14 @@ export function TaskRow({ task: t, today, showDue = true }: { task: TaskProgress
         title={error ?? undefined}
         className="shrink-0 py-3 pl-4 pr-1 transition active:scale-90"
       >
-        {complete ? <CheckCircle2 className="size-6 text-ok" /> : <Circle className={`size-6 ${error ? "text-danger" : "text-muted hover:text-ok"}`} />}
+        {complete ? <CheckCircle2 className="size-6 animate-[pop_250ms_ease-out] text-ok" /> : <Circle className={`size-6 ${error ? "text-danger" : "text-muted hover:text-ok"}`} />}
       </button>
-      <Link href={`/compiti/${encodeURIComponent(t.id)}`} className="min-w-0 flex-1 space-y-1.5 py-3 pl-2 pr-4 active:bg-surface-2 hover:bg-surface-2">
-        <span className={`block truncate font-medium ${complete ? "text-muted line-through" : ""}`}>{t.title}</span>
+      <Link href={`/compiti/${encodeURIComponent(t.id)}`} className="min-w-0 flex-1 space-y-1.5 py-3 pl-2 pr-4 transition-colors active:bg-surface-2 hover:bg-surface-2">
+        <span className="flex min-w-0 items-center gap-2">
+          {t.subject && <SubjectTag subject={t.subject} />}
+          <span className={`min-w-0 truncate font-medium transition-colors ${complete ? "text-muted line-through" : ""}`}>{t.title}</span>
+        </span>
         <span className="flex flex-wrap gap-x-2 text-[13px] text-muted">
-          {t.subject && <span>{t.subject}</span>}
           {(showDue || late) && <span className={late ? "font-semibold text-danger" : ""}>per {relativeDay(t.dueDate, today)}</span>}
           {t.hours > 0 && (
             <span>
@@ -89,7 +92,7 @@ export function TaskChip({ task: t, compact = false }: { task: TaskProgress; com
         title={error ?? undefined}
         className={`shrink-0 ${compact ? "py-1 pl-1 pr-0.5" : "py-1 pl-1.5 pr-1"}`}
       >
-        {complete ? <CheckCircle2 className={`${size} text-ok`} /> : <Circle className={`${size} ${error ? "text-danger" : "text-muted"}`} />}
+        {complete ? <CheckCircle2 className={`${size} animate-[pop_250ms_ease-out] text-ok`} /> : <Circle className={`${size} ${error ? "text-danger" : "text-muted"}`} />}
       </button>
       <Link href={`/compiti/${encodeURIComponent(t.id)}`} className={`min-w-0 flex-1 truncate py-1 pr-1.5 font-medium ${complete ? "text-muted line-through" : ""}`}>
         {t.subject && !compact ? <span className="text-muted">{t.subject}: </span> : null}

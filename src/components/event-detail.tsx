@@ -6,13 +6,15 @@ import { ChangeOutcomeButton, DeleteEventButton, SessionCheck } from "./event-ac
 import { GoogleProblem } from "./google-problem";
 import { OutcomePrompt, ReplaceLessonsButton } from "./outcome-prompt";
 import { eventColor } from "@/lib/colors";
-import { Dot, ErrorNote } from "./ui";
+import { TaskRow } from "./task-row";
+import { Dot, ErrorNote, SubjectTag } from "./ui";
 import { getCalendar, getSchedule } from "@/lib/config";
-import { describeCut, lessonCuts, needsOutcome, replacesLessons, type EventKind } from "@/lib/event-model";
+import { describeCut, eventSubject, lessonCuts, needsOutcome, placeTasks, replacesLessons, type EventKind } from "@/lib/event-model";
 import { eventsOnDay, getEvent, listEvents } from "@/lib/events";
 import { load } from "@/lib/load";
+import { loadTasks } from "@/lib/tasks";
 import { dayOf, periodsCovered } from "@/lib/schedule";
-import { addDays, formatDateLong, formatDateShort, formatHours, toRome, weekdayOf } from "@/lib/time";
+import { addDays, formatDateLong, formatDateShort, formatHours, todayRome, toRome, weekdayOf } from "@/lib/time";
 
 const KIND_LABEL: Record<EventKind, string> = {
   lezione: "Lezione",
@@ -43,13 +45,22 @@ export async function EventDetail({ id }: { id: string }) {
   const day = dayOf(schedule, weekdayOf(e.date));
   const periods = e.meta?.periods ?? (e.allDay || !day.enabled ? [] : periodsCovered(day, e.startMin, e.endMin));
   const color = eventColor(e, getCalendar()?.color ?? "#7986cb");
+  const [dayList, allTasks] = await Promise.all([listEvents(e.date, addDays(e.date, 1)).catch(() => []), loadTasks().catch(() => [])]);
+  const sameDay = eventsOnDay(dayList, e.date);
   // Lessons this event overlaps, with what would be left of each.
-  const cuts = lessonCuts(e, eventsOnDay(await listEvents(e.date, addDays(e.date, 1)).catch(() => []), e.date));
+  const cuts = lessonCuts(e, sameDay);
   const replaces = cuts.map(describeCut);
+  // Its tasks: those written on it, and those the time grid shows inside it
+  // (due that day, of its subject).
+  const placed = placeTasks(sameDay, allTasks.filter((t) => t.dueDate === e.date)).byEvent.get(e.id) ?? [];
+  const tasks = [...allTasks.filter((t) => t.eventId === e.id), ...placed].filter((t, i, all) => all.findIndex((x) => x.id === t.id) === i);
+  // Written on it but outside the loaded window: listed without progress.
+  const unloaded = (e.meta?.tasks ?? []).filter((t) => !tasks.some((x) => x.id === t.id));
+  const today = todayRome();
 
   // "Aggiungi in quest'ora": the same day and periods (or time), and the
   // lesson's subject, already filled in.
-  const subject = e.meta?.subject ?? (e.kind === "lezione" ? e.title : undefined);
+  const subject = eventSubject(e);
   const addHref = (tipo: string) => {
     const q = new URLSearchParams({ tipo, data: e.date });
     if (periods.length) q.set("ore", periods.length > 1 ? `${periods[0]}-${periods.at(-1)}` : String(periods[0]));
@@ -69,9 +80,9 @@ export async function EventDetail({ id }: { id: string }) {
   return (
     <div className="space-y-4">
       <div className="space-y-1 px-1">
-        <p className="flex items-center gap-2 text-sm font-medium text-muted">
+        <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-muted">
           <Dot color={color} /> {KIND_LABEL[e.kind]}
-          {e.meta?.subject ? ` · ${e.meta.subject}` : ""}
+          {e.meta?.subject && <SubjectTag subject={e.meta.subject} />}
         </p>
         <h1 className={`text-[26px] font-bold leading-tight tracking-tight ${e.meta?.outcome?.status === "no" ? "line-through opacity-60" : ""}`}>{e.title}</h1>
         <p className="text-muted first-letter:uppercase">
@@ -142,11 +153,14 @@ export async function EventDetail({ id }: { id: string }) {
         </section>
       )}
 
-      {!!e.meta?.tasks?.length && (
+      {(tasks.length > 0 || unloaded.length > 0) && (
         <section>
-          <h2 className="section-title">Compiti per questo giorno</h2>
+          <h2 className="section-title">{e.kind === "lezione" ? "Compiti per questa lezione" : "Compiti"}</h2>
           <div className="card divide-y divide-border">
-            {e.meta.tasks.map((t) => (
+            {tasks.map((t) => (
+              <TaskRow key={t.id} task={t} today={today} showDue={t.dueDate !== e.date} />
+            ))}
+            {unloaded.map((t) => (
               <Link key={t.id} href={`/compiti/${encodeURIComponent(t.id)}`} className="flex items-center justify-between gap-3 px-4 py-3">
                 <span className={`truncate font-medium ${t.done ? "text-muted line-through" : ""}`}>{t.title}</span>
                 <span className="shrink-0 text-sm text-muted">{formatHours(t.hours)}</span>

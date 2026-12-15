@@ -245,7 +245,6 @@ export function tasksByDay(tasks: TaskProgress[], today: DateStr): { day: DateSt
   return [...groups].map(([day, list]) => ({ day, tasks: list }));
 }
 
-/** Subject names seen in the calendar: lesson titles and stored subjects. */
 /**
  * Event titles the app writes start in lower case, like the rest of a school
  * calendar ("verifica di storia", "compiti: esercizi"). An acronym stays ("PCTO").
@@ -257,6 +256,7 @@ export function lowerFirst(title: string): string {
   return t.charAt(0).toLocaleLowerCase("it") + t.slice(1);
 }
 
+/** Subject names seen in the calendar: lesson titles and stored subjects. */
 export function subjectsFrom(events: CalEvent[]): string[] {
   const seen = new Map<string, string>();
   for (const e of events) {
@@ -267,4 +267,48 @@ export function subjectsFrom(events: CalEvent[]): string[] {
     }
   }
   return [...seen.values()].sort((a, b) => a.localeCompare(b, "it"));
+}
+
+/** Lower case, accents and extra spaces gone: "Scienze Motorie " → "scienze motorie". */
+export function subjectKey(subject: string): string {
+  return subject.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/** The subject a timed event is about: the one stored on it, or a lesson's title. */
+export function eventSubject(e: CalEvent): string | undefined {
+  return e.meta?.subject ?? (e.kind === "lezione" ? e.title : undefined);
+}
+
+/**
+ * Where a day's tasks go in its time grid: inside the event they were written
+ * on when that is a timed event of the day, else inside the day's first lesson
+ * of their subject (or another event of that subject); the rest go above it.
+ */
+export function placeTasks<T extends Pick<TaskProgress, "eventId" | "subject">>(events: CalEvent[], tasks: T[]): { byEvent: Map<string, T[]>; rest: T[] } {
+  const timed = events.filter((e) => !e.allDay).sort((a, b) => a.startMin - b.startMin || a.id.localeCompare(b.id));
+  const ids = new Set(timed.map((e) => e.id));
+  // Lessons first; a test or a substitution of that subject when there is none.
+  const bySubject = [...timed.filter((e) => e.kind === "lezione"), ...timed.filter((e) => e.kind !== "lezione")];
+  const byEvent = new Map<string, T[]>();
+  const rest: T[] = [];
+  for (const t of tasks) {
+    const key = t.subject ? subjectKey(t.subject) : "";
+    const host = ids.has(t.eventId) ? t.eventId : key ? bySubject.find((e) => subjectKey(eventSubject(e) ?? "") === key)?.id : undefined;
+    if (host) byEvent.set(host, [...(byEvent.get(host) ?? []), t]);
+    else rest.push(t);
+  }
+  return { byEvent, rest };
+}
+
+/**
+ * Start times (minutes from midnight, every `step`) between `from` and `to`
+ * where `minutes` fit without touching any busy interval.
+ */
+export function freeStarts(busy: [number, number][], from: number, to: number, minutes: number, step = 30): number[] {
+  const out: number[] = [];
+  const first = Math.ceil(from / step) * step;
+  for (let s = first; s + minutes <= to; s += step) {
+    if (!busy.some(([a, b]) => s < b && s + minutes > a)) out.push(s);
+  }
+  return out;
 }

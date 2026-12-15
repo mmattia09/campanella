@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { GOOGLE_COLORS, luminance, textOn } from "../colors";
+import { GOOGLE_COLORS, luminance, subjectColor, textOn } from "../colors";
+import { subjectKey } from "../event-model";
 
 const contrast = (a: string, b: string) => {
   const six = (h: string) => (h === "#fff" ? "#ffffff" : h);
@@ -23,5 +24,19 @@ describe("textOn", () => {
 
   it("falls back to white for colours it can't read", () => {
     expect(textOn("tomato")).toBe("#fff");
+  });
+});
+
+describe("subjectColor", () => {
+  it("gives common subjects their own colour, whatever the spelling", () => {
+    expect(subjectColor("Matematica")).toBe(subjectColor("matematica "));
+    expect(subjectColor("Scienze motorie")).not.toBe(subjectColor("scienze"));
+    expect(subjectColor("Educazione fisica")).not.toBe(subjectColor("fisica"));
+    expect(subjectKey("  Religióne  Cattolica")).toBe("religione cattolica");
+  });
+
+  it("keeps the same colour for an unknown subject", () => {
+    expect(subjectColor("astronomia")).toBe(subjectColor("Astronomia"));
+    expect(subjectColor("astronomia")).toMatch(/^#[0-9a-f]{6}$/);
   });
 });

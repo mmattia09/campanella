@@ -99,19 +99,17 @@ function CalendarGrid({ view, date, schedule, calColor, events, tasks }: ViewPro
   }
   return (
     <>
-      <div className="card p-2 lg:p-3">
-        <TimeGrid
-          compact={view === "settimana"}
-          fill
-          calendarColor={calColor}
-          columns={days.map((d) => ({
-            date: d,
-            events: eventsOnDay(events, d),
-            schedule: dayOf(schedule, weekdayOf(d)),
-            tasks: tasks.filter((t) => t.dueDate === d),
-          }))}
-        />
-      </div>
+      <TimeGrid
+        compact={view === "settimana"}
+        fill
+        calendarColor={calColor}
+        columns={days.map((d) => ({
+          date: d,
+          events: eventsOnDay(events, d),
+          schedule: dayOf(schedule, weekdayOf(d)),
+          tasks: tasks.filter((t) => t.dueDate === d),
+        }))}
+      />
       <p className="mt-4 px-1 text-center text-xs text-muted">
         <span className="lg:hidden">Tocca</span>
         <span className="hidden lg:inline">Clicca</span> un&apos;ora libera per aggiungere lì una verifica, una supplenza o un evento.

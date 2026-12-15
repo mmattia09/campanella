@@ -112,6 +112,18 @@ textarea {
   @apply mb-2 px-1 text-[13px] font-semibold uppercase tracking-wide text-muted;
 }
 
+/* A subject as a coloured tag (SubjectTag): --c is the subject's colour. */
+@utility subject-tag {
+  background: color-mix(in srgb, var(--c) 13%, var(--surface));
+  border-color: color-mix(in srgb, var(--c) 32%, transparent);
+  color: color-mix(in srgb, var(--c) 72%, #000);
+  @media (prefers-color-scheme: dark) {
+    background: color-mix(in srgb, var(--c) 26%, var(--surface));
+    border-color: color-mix(in srgb, var(--c) 50%, transparent);
+    color: color-mix(in srgb, var(--c) 45%, #fff);
+  }
+}
+
 /* Event drawer (components/drawer.tsx). */
 @keyframes drawer-in {
   from {
@@ -133,9 +145,33 @@ textarea {
     opacity: 0;
   }
 }
+/* Small motions: a done circle pops, new content rises into place. */
+@keyframes pop {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+/* A page (or a drawer page) rises into place when it arrives. Only new DOM
+   animates: changing week or opening the drawer leaves the page under it still. */
+main > *,
+[data-drawer-body] > * {
+  animation: rise 220ms ease-out;
+}
 @media (prefers-reduced-motion: reduce) {
-  [role="dialog"] * {
+  *,
+  *::before,
+  *::after {
     animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
   }
 }
 

@@ -13,7 +13,7 @@ import { countInbox } from "@/lib/inbox";
 import { load } from "@/lib/load";
 import { dayOf } from "@/lib/schedule";
 import { loadTasks } from "@/lib/tasks";
-import { addDays, formatDateLong, formatDateShort, relativeDay, todayRome, weekdayOf } from "@/lib/time";
+import { addDays, formatDateLong, formatDateShort, relativeDay, todayRome, WEEKDAYS, weekdayOf } from "@/lib/time";
 
 export const metadata = { title: "Oggi" };
 
@@ -38,10 +38,19 @@ export default async function TodayPage() {
 
   const { events, tasks } = result.data;
   const pending = events.filter((e) => needsOutcome(e)).sort((a, b) => b.startISO.localeCompare(a.startISO));
-  const todays = eventsOnDay(events, today);
+  // Today and the next day with school or something on (tomorrow, or Monday
+  // from a Friday), side by side.
+  const busy = (d: string) => dayOf(schedule, weekdayOf(d)).enabled || eventsOnDay(events, d).some((e) => e.kind !== "pausa");
+  const next = [1, 2, 3, 4, 5, 6, 7].map((n) => addDays(today, n)).find(busy) ?? addDays(today, 1);
+  const days = [today, next].map((d) => ({
+    date: d,
+    label: d === today ? "Oggi" : d === addDays(today, 1) ? "Domani" : WEEKDAYS[weekdayOf(d) - 1],
+    events: eventsOnDay(events, d),
+    schedule: dayOf(schedule, weekdayOf(d)),
+    tasks: tasks.filter((t) => t.dueDate === d),
+  }));
   const upcomingTests = events.filter((e) => e.kind === "verifica" && e.date > today && e.date <= addDays(today, 14));
   const openTasks = tasks.filter((t) => !t.complete && t.dueDate <= addDays(today, 7));
-  const todaySchedule = dayOf(schedule, weekdayOf(today));
 
   return (
     <div data-wide className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:items-start lg:gap-x-8 lg:gap-y-2">
@@ -51,13 +60,11 @@ export default async function TodayPage() {
 
       <div className="contents lg:col-start-1 lg:row-start-2 lg:block">
         <section className="order-2">
-          <h2 className="section-title">La giornata</h2>
-          {todays.length === 0 && !todaySchedule.enabled ? (
-            <Empty>Niente scuola e nessun impegno oggi.</Empty>
+          <h2 className="section-title">Oggi e {next === addDays(today, 1) ? "domani" : WEEKDAYS[weekdayOf(next) - 1]}</h2>
+          {!busy(today) && !busy(next) ? (
+            <Empty>Niente scuola e nessun impegno nei prossimi giorni.</Empty>
           ) : (
-            <div className="card p-3">
-              <TimeGrid columns={[{ date: today, events: todays, schedule: todaySchedule }]} calendarColor={calColor} />
-            </div>
+            <TimeGrid columns={days} calendarColor={calColor} />
           )}
         </section>
       </div>

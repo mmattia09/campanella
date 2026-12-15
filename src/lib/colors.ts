@@ -1,4 +1,4 @@
-import type { CalEvent } from "./event-model";
+import { subjectKey, type CalEvent } from "./event-model";
 
 /** Google Calendar's event palette (`colorId` 1–11) with its Italian names. */
 export const GOOGLE_COLORS: Record<string, { name: string; hex: string }> = {
@@ -84,4 +84,43 @@ const KIND_FALLBACK: Record<string, string> = {
  */
 export function eventColor(e: CalEvent, calendarColor: string): string {
   return colorHex(e.colorId, KIND_FALLBACK[e.kind] ?? calendarColor);
+}
+
+/**
+ * Subject colours for tags: common Italian school subjects get hues of their
+ * own, far apart; any other subject one from the same palette by its name.
+ * Matched on the lower-case name without accents, by the words it contains.
+ */
+const SUBJECT_HUES: [RegExp, string][] = [
+  [/motori|educazione fisica|ginnastica/, "#65a30d"],
+  [/italian/, "#2563eb"],
+  [/latin/, "#7c3aed"],
+  [/grec/, "#0891b2"],
+  [/matemat|algebra|geometri/, "#dc2626"],
+  [/fisica/, "#ea580c"],
+  [/chimic/, "#0d9488"],
+  [/scienz|biolog|natural/, "#16a34a"],
+  [/stori/, "#b45309"],
+  [/filosof/, "#c026d3"],
+  [/ingles|english/, "#db2777"],
+  [/arte|disegno/, "#ca8a04"],
+  [/religion/, "#64748b"],
+  [/informatic/, "#4f46e5"],
+  [/geograf/, "#059669"],
+  [/frances/, "#e11d48"],
+  [/spagnol/, "#d97706"],
+  [/tedesc/, "#475569"],
+  [/diritto|econom/, "#0284c7"],
+  [/music/, "#9333ea"],
+  [/tecnolog/, "#57534e"],
+];
+
+const SUBJECT_FALLBACK = ["#2563eb", "#dc2626", "#16a34a", "#c026d3", "#ea580c", "#0891b2", "#ca8a04", "#7c3aed", "#db2777", "#0d9488", "#b45309", "#4f46e5"];
+
+export function subjectColor(subject: string): string {
+  const key = subjectKey(subject);
+  for (const [re, hex] of SUBJECT_HUES) if (re.test(key)) return hex;
+  let h = 0;
+  for (const c of key) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return SUBJECT_FALLBACK[h % SUBJECT_FALLBACK.length];
 }

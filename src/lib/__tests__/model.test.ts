@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classify, cleanTitle, collectTasks, layoutDay, describeCut, lessonCuts, lowerFirst, needsOutcome, tasksByDay, type TaskProgress, onDay, type CalEvent } from "../event-model";
+import { classify, cleanTitle, collectTasks, layoutDay, describeCut, lessonCuts, lowerFirst, needsOutcome, placeTasks, freeStarts, tasksByDay, type TaskProgress, onDay, type CalEvent } from "../event-model";
 import { inferSchedule, periodsCovered, defaultSchedule } from "../schedule";
 
 function ev(p: Partial<CalEvent> & { id: string }): CalEvent {
@@ -247,5 +247,41 @@ describe("tasksByDay", () => {
       ["2026-12-14", ["d", "b"]],
       ["2026-12-16", ["c"]],
     ]);
+  });
+});
+
+describe("placeTasks", () => {
+  const day = [
+    ev({ id: "own", allDay: true, kind: "compito", startMin: 0, endMin: 1440 }),
+    ev({ id: "mate2", title: "Matematica", kind: "lezione", startMin: 600, endMin: 660 }),
+    ev({ id: "mate1", title: "matematica", kind: "lezione", startMin: 480, endMin: 540 }),
+    ev({ id: "test", title: "verifica di storia", kind: "verifica", startMin: 540, endMin: 600, meta: { v: 1, subject: "storia" } }),
+  ];
+  const t = (id: string, eventId: string, subject?: string) => ({ id, eventId, subject });
+
+  it("puts a task in its own event, else in the first lesson of its subject", () => {
+    const { byEvent, rest } = placeTasks(day, [
+      t("a", "own", "Matemàtica "),
+      t("b", "test"),
+      t("c", "own", "storia"),
+      t("d", "own", "inglese"),
+      t("e", "own"),
+    ]);
+    expect(byEvent.get("mate1")?.map((x) => x.id)).toEqual(["a"]);
+    expect(byEvent.get("test")?.map((x) => x.id)).toEqual(["b", "c"]);
+    expect(byEvent.has("mate2")).toBe(false);
+    expect(rest.map((x) => x.id)).toEqual(["d", "e"]);
+  });
+});
+
+describe("freeStarts", () => {
+  it("offers the half hours where the session fits between busy times", () => {
+    // Busy 14:00–15:00 and 16:00–17:00; 1 h from 13:40 to 19:00.
+    const starts = freeStarts([[840, 900], [960, 1020]], 820, 1140, 60);
+    expect(starts).toEqual([900, 1020, 1050, 1080]);
+  });
+
+  it("finds nothing when the session is longer than every gap", () => {
+    expect(freeStarts([[900, 960]], 870, 1000, 60)).toEqual([]);
   });
 });
