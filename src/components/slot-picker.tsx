@@ -1,7 +1,7 @@
 "use client";
 
 import { dayOf, type Schedule } from "@/lib/schedule";
-import { addDays, formatDateShort, todayRome, weekdayOf, type DateStr } from "@/lib/time";
+import { addDays, formatDateShort, todayRome, WEEKDAYS_SHORT, weekdayOf, type DateStr } from "@/lib/time";
 import type { SlotInput } from "@/app/actions";
 
 export type SlotState = {
@@ -60,21 +60,32 @@ export function SlotPicker({ schedule, value, onChange, allowAllDay = true }: { 
 
   return (
     <div className="space-y-3">
-      <div>
-        <span className="label">Giorno</span>
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
-          {quick.map((d) => (
-            <button
-              type="button"
-              key={d}
-              onClick={() => setDate(d)}
-              className={`chip shrink-0 ${value.date === d ? "chip-on" : ""}`}
-            >
-              {d === today ? "Oggi" : d === addDays(today, 1) ? "Domani" : formatDateShort(d)}
-            </button>
-          ))}
-        </div>
-        <input type="date" className="input mt-2" value={value.date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+      <div className="flex flex-wrap gap-1.5">
+        {quick.map((d) => (
+          <button
+            type="button"
+            key={d}
+            onClick={() => setDate(d)}
+            aria-pressed={value.date === d}
+            className={`flex w-12 flex-col items-center rounded-xl border py-1.5 transition active:scale-95 ${
+              value.date === d ? "border-accent bg-accent text-accent-text shadow-sm" : "border-border bg-surface hover:border-muted"
+            }`}
+          >
+            <span className={`text-[10px] font-semibold uppercase ${value.date === d ? "" : "text-muted"}`}>
+              {d === today ? "oggi" : WEEKDAYS_SHORT[weekdayOf(d) - 1]}
+            </span>
+            <span className="text-lg font-bold leading-tight tabular-nums">{Number(d.slice(8))}</span>
+          </button>
+        ))}
+        <label className={`flex min-w-32 flex-1 flex-col justify-center rounded-xl border px-2 py-1 ${quick.includes(value.date) ? "border-border bg-surface" : "border-accent bg-accent-soft"}`}>
+          <span className="text-[10px] font-semibold uppercase text-muted">altro giorno</span>
+          <input
+            type="date"
+            className="w-full bg-transparent text-[16px] font-medium outline-none"
+            value={value.date}
+            onChange={(e) => e.target.value && setDate(e.target.value)}
+          />
+        </label>
       </div>
 
       <div className="flex rounded-xl bg-surface-2 p-1 text-sm font-medium">
@@ -99,13 +110,13 @@ export function SlotPicker({ schedule, value, onChange, allowAllDay = true }: { 
 
       {value.mode === "ore" && school && (
         <div>
-          <span className="label">Tocca un&apos;ora, poi un&apos;altra per coprirne più di una</span>
+          <p className="mb-2 text-xs text-muted">Scegli un&apos;ora; poi un&apos;altra per coprirne più di una.</p>
           <div className="grid grid-cols-3 gap-1.5">
             {day.periods.map((p, i) => {
               const n = i + 1;
               const on = lo != null && hi != null && n >= lo && n <= hi;
               return (
-                <button type="button" key={n} onClick={() => tapPeriod(n)} className={`chip flex-col py-2 ${on ? "chip-on" : ""}`}>
+                <button type="button" key={n} onClick={() => tapPeriod(n)} className={`chip flex-col rounded-xl py-2 ${on ? "chip-on" : ""}`}>
                   <span className="text-[15px] font-bold">{n}ª</span>
                   <span className="text-[11px] opacity-80">
                     {p.start}–{p.end}
@@ -114,11 +125,6 @@ export function SlotPicker({ schedule, value, onChange, allowAllDay = true }: { 
               );
             })}
           </div>
-          {lo != null && hi != null && (
-            <p className="mt-2 text-sm text-muted">
-              {lo === hi ? `${lo}ª ora` : `Dalla ${lo}ª alla ${hi}ª ora`} · {day.periods[lo - 1].start}–{day.periods[hi - 1].end}
-            </p>
-          )}
         </div>
       )}
       {value.mode === "ore" && !school && <p className="text-sm text-muted">Niente scuola in questo giorno: usa l&apos;orario libero.</p>}
@@ -137,4 +143,17 @@ export function SlotPicker({ schedule, value, onChange, allowAllDay = true }: { 
       )}
     </div>
   );
+}
+
+/** "mer 16 dic · 2ª–3ª ora, 09:00–11:00" */
+export function describeSlot(schedule: Schedule, s: SlotState): string {
+  const day = formatDateShort(s.date);
+  if (s.mode === "giornata") return `${day} · tutto il giorno`;
+  if (s.mode === "orario") return `${day} · ${s.start}–${s.end}`;
+  if (s.from == null) return day;
+  const periods = dayOf(schedule, weekdayOf(s.date)).periods;
+  const lo = Math.min(s.from, s.to ?? s.from);
+  const hi = Math.max(s.from, s.to ?? s.from);
+  const when = periods[lo - 1] && periods[hi - 1] ? `, ${periods[lo - 1].start}–${periods[hi - 1].end}` : "";
+  return `${day} · ${lo === hi ? `${lo}ª ora` : `${lo}ª–${hi}ª ora`}${when}`;
 }

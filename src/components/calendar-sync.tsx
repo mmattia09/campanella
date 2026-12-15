@@ -133,7 +133,7 @@ export function CalendarSync({ version }: { version: number }) {
   return (
     <div role="alert" className="fixed inset-x-3 bottom-24 z-50 mx-auto max-w-md space-y-2 lg:bottom-6">
       {failures.map((f) => (
-        <div key={f.batch} className="card flex items-start gap-3 border-danger/40 p-3 shadow-lg">
+        <div key={f.batch} className="card flex animate-[rise_220ms_ease-out] items-start gap-3 border-danger/40 p-3 shadow-lg">
           <CircleAlert className="mt-0.5 size-5 shrink-0 text-danger" />
           <div className="min-w-0 flex-1 text-sm">
             <p className="font-semibold">Non salvato su Google Calendar</p>

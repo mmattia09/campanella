@@ -112,7 +112,7 @@ function DrawerPanel({ pathname, children }: { pathname: string; children: React
               <X className="size-5" />
             </button>
           </div>
-          <div ref={body} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8">
+          <div ref={body} data-drawer-body className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8">
             {children}
           </div>
         </div>

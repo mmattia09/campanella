@@ -29,9 +29,6 @@ an iPhone as a PWA.
 - **One school calendar** — sign in with Google and pick the calendar you use for
   school; Campanella never touches the others. Tokens refresh on their own; when
   Google revokes them the app says so and offers a one-tap reconnect.
-- **Passkeys** — after the first Google sign-in, add a passkey in *Impostazioni* and
-  sign in with Face ID, Touch ID or a security key, no Google round trip. Google
-  stays connected in the background for the calendar itself.
 - **Timetable by weekday** — entry, exit and the time slots of each *ora*, set per
   day because Monday's periods need not match Friday's. **Proponi dal calendario**
   reads the last four weeks of lessons and proposes the slots (double lessons are
@@ -39,7 +36,11 @@ an iPhone as a PWA.
 - **Day and week views** — the real school periods shaded and numbered (1ª, 2ª…),
   every calendar event on top, and a "now" line. Overlapping events sit side by
   side, so a test scheduled during a lesson appears *next to* the lesson rather
-  than replacing it.
+  than replacing it. Homework due that day sits inside the lesson of its subject
+  (or the event it was written on), with a circle to tick it off; what does not
+  fit folds into "+N". **Oggi** shows today next to the next school day.
+- **Subject colours** — every subject gets a coloured tag, the same everywhere
+  (common Italian subjects have fixed hues, any other one a colour of its own).
 - **Quick add** — a test (*verifica*), a substitution (*supplenza*) or a generic
   event, each with its own Google colour (`colorId`). Place it on school periods ("3ª ora", or 2ª–4ª for a
   multi-hour block shown across every period it covers), at a free time, or for the
@@ -62,8 +63,10 @@ an iPhone as a PWA.
   on its own all-day event on the due date, or attach it to an existing event
   (the lesson it is due for). Split it into sessions over several days — 3 h =
   1 h today + 2 h on Thursday — either as new calendar events or inside the
-  *Compiti*/*Studio* blocks already in your calendar. The task shows how many
-  hours are still unassigned, and sessions are ticked off as you go.
+  *Compiti*/*Studio* blocks already in your calendar: pick a day up to the
+  deadline, how long, then a free time on a strip of that afternoon that shows
+  what is already on. The task shows how many hours are still unassigned, and
+  sessions are ticked off as you go.
 - **Inbox + REST API** — `POST /api/inbox` with a bearer token adds a task "to
   organise later" and answers with a link to a phone-friendly page where you edit
   the fields, place the task and plan its sessions in a few taps.
@@ -96,7 +99,7 @@ What goes where:
 | ------------------------------------------------- | -------------------------------------- |
 | Lessons, tests, events, homework, sessions        | Google Calendar events                 |
 | Outcome, estimated hours, task ids, allocations   | The event description, Campanella block |
-| OAuth tokens, passkeys, calendar, timetable, colours | SQLite (`DATABASE_PATH`)            |
+| OAuth tokens, calendar, timetable, colours | SQLite (`DATABASE_PATH`)            |
 | Inbox items not yet organised                     | SQLite                                 |
 
 The block looks like this, appended after your own text:
@@ -206,22 +209,9 @@ Tunnel) and set `BASE_URL` to the public `https://` address — it is used for t
 OAuth redirect, for the links the API returns and to decide whether cookies are
 `Secure`. iOS only offers *Add to Home Screen* as a standalone app over HTTPS.
 
-### Passkeys
-
-Passkeys are bound to the hostname of `BASE_URL` and only work over HTTPS (or on
-`localhost` during development): register them on the address you actually use,
-since a passkey made on one hostname is not offered on another. Sign in with
-Google once, then **Impostazioni → Passkey → Aggiungi una passkey**; the login
-page shows **Accedi con passkey** as soon as one exists. Passkeys are
-discoverable, so no email is typed, and user verification (Face ID, Touch ID,
-PIN) is required. Only the owner can register them. Removing one in the app
-revokes it on the server; delete it from the device's keychain too. The Google
-connection is independent: if it expires, a passkey still signs you in and the
-app shows the *Ricollega* banner.
-
 ### Backups
 
-The database holds the OAuth tokens, passkeys, API tokens (hashed), settings and inbox. Your school
+The database holds the OAuth tokens, API tokens (hashed), settings and inbox. Your school
 data is in Google Calendar and needs nothing from Campanella to survive.
 
 - **Download** a consistent snapshot from **Impostazioni → Backup**, or from a
@@ -235,7 +225,7 @@ data is in Google Calendar and needs nothing from Campanella to survive.
   The file contains your Google refresh token: keep it somewhere private.
 - **Restore**: stop the container, copy the file into the volume as
   `campanella.db` (removing any `campanella.db-wal`/`-shm` next to it), start it
-  again. With the same `AUTH_SECRET` and `BASE_URL`, sessions and passkeys keep working.
+  again. With the same `AUTH_SECRET`, sessions keep working.
 
 ## Usage
 
@@ -326,10 +316,6 @@ Where the brief left room, the simplest option won:
   an HMAC-signed session cookie is less code than adapting Auth.js to persist and
   refresh tokens in SQLite, and has no beta dependency. The first account to sign
   in becomes the owner.
-- **Passkeys via [SimpleWebAuthn](https://simplewebauthn.dev)**, as a second way into
-  the same owner account rather than a separate one. Challenges travel in a
-  short-lived, HMAC-signed, `SameSite=Strict` cookie and are consumed on first
-  use, so there is no extra table for them. No attestation is requested.
 - **`node:sqlite` instead of better-sqlite3/Drizzle.** Four small tables don't
   need an ORM, and Node's built-in driver means no native module — so the Docker
   build runs once natively and the same output ships for amd64 and arm64.
@@ -384,7 +370,9 @@ node scripts/fake-calendar.mjs &                          # http://localhost:401
 DATABASE_PATH=./data/dev.db GOOGLE_API_ROOT=http://localhost:4010/ pnpm dev
 ```
 
-Sign in with a passkey, or make a session cookie for `owner@example.com`.
+There is no Google sign-in against the fake calendar: make a session cookie for
+`owner@example.com` signed with your `AUTH_SECRET` (`createSessionValue` in
+`src/lib/session.ts`).
 `GOOGLE_API_ROOT` is for development only.
 
 Saves reach Google in the background. To see how the app behaves when Google

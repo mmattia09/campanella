@@ -7,11 +7,11 @@ import { GOOGLE_COLORS, textOn, type ColorRoles } from "@/lib/colors";
 import { dayOf, type Schedule } from "@/lib/schedule";
 import { weekdayOf } from "@/lib/time";
 import { OutcomePrompt } from "./outcome-prompt";
-import { SlotPicker, initialSlot, slotToInput, type SlotState } from "./slot-picker";
-import { useLeave } from "./drawer";
+import { SlotPicker, describeSlot, initialSlot, slotToInput, type SlotState } from "./slot-picker";
+import { useDrawer, useLeave } from "./drawer";
 import { useAction } from "./use-action";
 import { useFailedDraft } from "./use-failed-draft";
-import { ErrorNote, Spinner } from "./ui";
+import { ErrorNote, Spinner, StepTitle, SubjectTag } from "./ui";
 
 /** Title used when none is typed: "verifica di matematica", "supplenza". */
 function defaultTitle(kind: "verifica" | "evento" | "supplenza", subject: string): string {
@@ -19,6 +19,12 @@ function defaultTitle(kind: "verifica" | "evento" | "supplenza", subject: string
   const label = kind === "verifica" ? "verifica" : "supplenza";
   return subject ? `${label} di ${subject}` : kind === "supplenza" ? label : "";
 }
+
+const KINDS = [
+  ["verifica", "Verifica", "compito in classe, interrogazione", BookOpenCheck],
+  ["supplenza", "Supplenza", "un'ora con un altro prof", UserRoundCog],
+  ["evento", "Evento", "gita, assemblea, colloquio", CalendarPlus],
+] as const;
 
 type Draft = { kind: "verifica" | "evento" | "supplenza"; title: string; subject: string; notes: string; slot: SlotState };
 
@@ -59,6 +65,8 @@ export function QuickAdd({
     if (s.from == null && initialTime) return { ...s, mode: "orario" as const, ...initialTime };
     return s;
   });
+  const [showNotes, setShowNotes] = useState(!!notes);
+  const inDrawer = !!useDrawer();
   const [askPast, setAskPast] = useState<{ id: string; title: string; replaces: string[]; removable: boolean } | null>(null);
 
   if (askPast) {
@@ -97,73 +105,116 @@ export function QuickAdd({
   }
 
   const color = GOOGLE_COLORS[colors[kind]]?.hex ?? "#888";
+  const typedTitle = title.trim() || defaultTitle(kind, subject.trim());
+  const ready = !!slotToInput(slot) && !!typedTitle;
 
   return (
-    // Desktop: what (left) and when (right) side by side; phones keep one column in the same order.
-    <form data-wide onSubmit={submit} className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6 lg:space-y-0">
-      <div className="space-y-4">
-        <div className="grid grid-cols-3 gap-2">
-          {(
-            [
-              ["verifica", "Verifica", BookOpenCheck],
-              ["supplenza", "Supplenza", UserRoundCog],
-              ["evento", "Evento", CalendarPlus],
-            ] as const
-          ).map(([k, label, Icon]) => (
-            <button
-              type="button"
-              key={k}
-              onClick={() => setKind(k)}
-              className={`card flex flex-col items-center justify-center gap-1 py-3 text-sm font-semibold sm:flex-row sm:gap-2 sm:text-base ${kind === k ? "" : "text-muted hover:bg-surface-2"}`}
-              style={kind === k ? { background: color, borderColor: color, color: textOn(color) } : undefined}
-            >
-              <Icon className="size-5" /> {label}
+    // One column in the drawer; two (what | when) on a wide page. Decided by the room it has.
+    <form data-wide onSubmit={submit} className="@container">
+      <div className="space-y-5 @3xl:grid @3xl:grid-cols-2 @3xl:items-start @3xl:gap-6 @3xl:space-y-0">
+        <div className="space-y-5">
+          <section>
+            <StepTitle n={1}>Cosa</StepTitle>
+            <div className="grid grid-cols-3 gap-2">
+              {KINDS.map(([k, label, hint, Icon]) => {
+                const on = kind === k;
+                return (
+                  <button
+                    type="button"
+                    key={k}
+                    onClick={() => setKind(k)}
+                    aria-pressed={on}
+                    className={`card flex flex-col items-start gap-1 p-3 text-left transition active:scale-[0.98] ${on ? "shadow-sm" : "hover:border-muted"}`}
+                    style={on ? { background: color, borderColor: color, color: textOn(color) } : undefined}
+                  >
+                    <Icon className="size-5" />
+                    <span className="text-[15px] font-semibold leading-tight">{label}</span>
+                    <span className={`text-[11px] leading-tight ${on ? "opacity-85" : "text-muted"}`}>{hint}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section>
+            <StepTitle n={2}>{kind === "evento" ? "Titolo" : "Materia e titolo"}</StepTitle>
+            <div className="card space-y-3 p-4">
+              {kind !== "evento" && (
+                <div>
+                  {subjects.length > 0 && (
+                    <div className="mb-2 flex flex-wrap gap-1.5">
+                      {subjects.map((s) => {
+                        const on = s.toLowerCase() === subject.trim().toLowerCase();
+                        return (
+                          <button
+                            type="button"
+                            key={s}
+                            onClick={() => setSubject(on ? "" : s)}
+                            aria-pressed={on}
+                            className={`rounded-lg transition active:scale-95 ${on ? "ring-2 ring-accent ring-offset-1 ring-offset-surface" : "opacity-80 hover:opacity-100"}`}
+                          >
+                            <SubjectTag subject={s} />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <input
+                    className="input"
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
+                    placeholder={subjects.length ? "o scrivi un'altra materia" : "Materia, es. matematica"}
+                    aria-label="Materia"
+                    autoCapitalize="none"
+                  />
+                </div>
+              )}
+              <label className="block">
+                <span className="label">Titolo{kind !== "evento" ? " (facoltativo)" : ""}</span>
+                <input
+                  className="input"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder={kind === "evento" ? "es. assemblea d'istituto" : defaultTitle(kind, subject.trim()) || "es. verifica sulle derivate"}
+                  autoCapitalize="none"
+                  enterKeyHint="next"
+                />
+              </label>
+              {showNotes ? (
+                <label className="block animate-[rise_200ms_ease-out]">
+                  <span className="label">Note (finiscono nella descrizione dell&apos;evento)</span>
+                  <textarea className="input min-h-20" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Argomenti, cosa portare…" autoFocus={!notes} />
+                </label>
+              ) : (
+                <button type="button" className="text-sm font-medium text-accent hover:underline" onClick={() => setShowNotes(true)}>
+                  + Aggiungi note
+                </button>
+              )}
+            </div>
+          </section>
+        </div>
+
+        <div className="space-y-5">
+          <section>
+            <StepTitle n={3}>Quando</StepTitle>
+            <div className="card p-4">
+              <SlotPicker schedule={schedule} value={slot} onChange={setSlot} />
+            </div>
+          </section>
+
+          <div className={`space-y-3 ${inDrawer ? "sticky bottom-0 -mx-4 border-t border-border bg-bg/95 px-4 pb-1 pt-3 backdrop-blur" : ""}`}>
+            <ErrorNote error={error ?? failed} reconnect={reconnect} />
+            <p className="flex items-center gap-2 truncate px-1 text-sm text-muted" aria-live="polite">
+              <span className="size-2.5 shrink-0 rounded-full" style={{ background: color }} />
+              <span className="truncate">
+                <span className="font-semibold text-text">{typedTitle || "Senza titolo"}</span> · {describeSlot(schedule, slot)}
+              </span>
+            </p>
+            <button type="submit" className="btn-primary w-full py-3.5 text-base" disabled={pending || !ready}>
+              {pending && <Spinner />} Aggiungi al calendario
             </button>
-          ))}
+          </div>
         </div>
-
-        <div className="card space-y-3 p-4">
-          {kind !== "evento" && (
-            <label className="block">
-              <span className="label">Materia</span>
-              <input className="input" list="materie" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="es. matematica" autoCapitalize="none" />
-              <datalist id="materie">
-                {subjects.map((s) => (
-                  <option key={s} value={s} />
-                ))}
-              </datalist>
-            </label>
-          )}
-          <label className="block">
-            <span className="label">Titolo{kind !== "evento" ? " (facoltativo)" : ""}</span>
-            <input
-              className="input"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder={kind === "evento" ? "es. assemblea d'istituto" : defaultTitle(kind, subject.trim()) || "es. verifica sulle derivate"}
-              autoCapitalize="none"
-              enterKeyHint="next"
-            />
-          </label>
-        </div>
-      </div>
-
-      <div className="space-y-4">
-        <div className="card p-4">
-          <SlotPicker schedule={schedule} value={slot} onChange={setSlot} />
-        </div>
-
-        <div className="card p-4">
-          <label className="block">
-            <span className="label">Note (finiscono nella descrizione dell&apos;evento)</span>
-            <textarea className="input min-h-20" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Argomenti, cosa portare…" />
-          </label>
-        </div>
-
-        <ErrorNote error={error ?? failed} reconnect={reconnect} />
-        <button type="submit" className="btn-primary w-full py-3.5 text-base" disabled={pending}>
-          {pending && <Spinner />} Aggiungi al calendario
-        </button>
       </div>
     </form>
   );
