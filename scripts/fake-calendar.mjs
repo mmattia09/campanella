@@ -9,6 +9,10 @@
  *
  * then run the app with DATABASE_PATH=./data/dev.db and
  * GOOGLE_API_ROOT=http://localhost:4010/ (development only).
+ *
+ * To try how the app handles slow or failing saves:
+ *   WRITE_DELAY_MS=2000 node scripts/fake-calendar.mjs     # every write takes 2 s
+ *   curl -X POST localhost:4010/fake/fail-next             # the next write fails (500)
  */
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -16,6 +20,8 @@ import { createServer } from "node:http";
 const TZ = "Europe/Rome";
 const CAL = "fake-school-calendar";
 const PORT = Number(process.env.PORT || 4010);
+const WRITE_DELAY = Number(process.env.WRITE_DELAY_MS || 0);
+let failNext = 0;
 
 /* ---------------------------------------------------------------- dates */
 
@@ -184,6 +190,18 @@ async function body(req) {
 async function handle(req, res) {
   const url = new URL(req.url, "http://localhost");
   const path = url.pathname.replace(/^\/calendar\/v3/, "");
+  if (url.pathname === "/fake/fail-next" && req.method === "POST") {
+    failNext++;
+    return send(res, 200, { failNext });
+  }
+  if (req.method !== "GET") {
+    if (WRITE_DELAY) await new Promise((r) => setTimeout(r, WRITE_DELAY));
+    if (failNext > 0) {
+      failNext--;
+      console.log(`${req.method} ${url.pathname}: failing on purpose`);
+      return send(res, 500, { error: { code: 500, message: "Backend Error (fake)" } });
+    }
+  }
   if (path === "/users/me/calendarList") {
     return send(res, 200, { items: [{ id: CAL, summary: "Scuola (finto)", accessRole: "owner", backgroundColor: "#7986cb", primary: false }] });
   }
@@ -192,7 +210,10 @@ async function handle(req, res) {
   const id = m[2] && decodeURIComponent(m[2]);
   if (!id && req.method === "GET") return send(res, 200, list(url));
   if (!id && req.method === "POST") {
-    const ev = clean({ ...(await body(req)), id: randomUUID().replaceAll("-", "") });
+    const input = await body(req);
+    // Like Google: the client may choose the id (base32hex, 5–1024 chars).
+    if (input.id && events.has(input.id)) return send(res, 409, { error: { code: 409, message: "The requested identifier already exists." } });
+    const ev = clean({ ...input, id: input.id || randomUUID().replaceAll("-", "") });
     events.set(ev.id, { kind: "calendar#event", status: "confirmed", htmlLink: `https://calendar.google.com/fake/${ev.id}`, ...ev, updated: now() });
     return send(res, 200, events.get(ev.id));
   }
