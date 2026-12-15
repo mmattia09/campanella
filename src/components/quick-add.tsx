@@ -7,9 +7,10 @@ import { GOOGLE_COLORS, textOn, type ColorRoles } from "@/lib/colors";
 import { dayOf, type Schedule } from "@/lib/schedule";
 import { weekdayOf } from "@/lib/time";
 import { OutcomePrompt } from "./outcome-prompt";
-import { SlotPicker, initialSlot, slotToInput } from "./slot-picker";
+import { SlotPicker, initialSlot, slotToInput, type SlotState } from "./slot-picker";
 import { useLeave } from "./drawer";
 import { useAction } from "./use-action";
+import { useFailedDraft } from "./use-failed-draft";
 import { ErrorNote, Spinner } from "./ui";
 
 /** Title used when none is typed: "verifica di matematica", "supplenza". */
@@ -18,6 +19,8 @@ function defaultTitle(kind: "verifica" | "evento" | "supplenza", subject: string
   const label = kind === "verifica" ? "verifica" : "supplenza";
   return subject ? `${label} di ${subject}` : kind === "supplenza" ? label : "";
 }
+
+type Draft = { kind: "verifica" | "evento" | "supplenza"; title: string; subject: string; notes: string; slot: SlotState };
 
 export function QuickAdd({
   schedule,
@@ -42,11 +45,15 @@ export function QuickAdd({
 }) {
   const leave = useLeave();
   const { pending, error, reconnect, exec, setError } = useAction();
-  const [kind, setKind] = useState(initialKind);
-  const [title, setTitle] = useState("");
-  const [subject, setSubject] = useState(initialSubject ?? "");
-  const [notes, setNotes] = useState("");
+  // Back after a save that didn't reach Google: as it was typed.
+  const draft = useFailedDraft<Draft>();
+  const [kind, setKind] = useState(draft?.data.kind ?? initialKind);
+  const [title, setTitle] = useState(draft?.data.title ?? "");
+  const [subject, setSubject] = useState(draft?.data.subject ?? initialSubject ?? "");
+  const [notes, setNotes] = useState(draft?.data.notes ?? "");
+  const [failed, setFailed] = useState(draft?.message ?? null);
   const [slot, setSlot] = useState(() => {
+    if (draft) return draft.data.slot;
     const s = initialSlot(schedule, initialDate, initialPeriod);
     if (s.from != null && initialPeriodTo && initialPeriodTo > s.from && initialPeriodTo <= dayOf(schedule, weekdayOf(initialDate)).periods.length) return { ...s, to: initialPeriodTo };
     if (s.from == null && initialTime) return { ...s, mode: "orario" as const, ...initialTime };
@@ -78,12 +85,14 @@ export function QuickAdd({
     if (!input) return setError("Scegli almeno un'ora.");
     const effectiveTitle = title.trim() || defaultTitle(kind, subject.trim());
     if (!effectiveTitle) return setError("Scrivi un titolo.");
+    setFailed(null);
     exec(
       () => quickAdd({ kind, title: effectiveTitle, subject: subject.trim() || undefined, notes, slot: input }),
       (r) => {
         if (r.past) setAskPast({ id: r.id, title: effectiveTitle, replaces: r.replaces, removable: r.removable });
         else leave(`/calendario?vista=giorno&data=${slot.date}`);
       },
+      { draft: { kind, title, subject, notes, slot } satisfies Draft },
     );
   }
 
@@ -151,7 +160,7 @@ export function QuickAdd({
           </label>
         </div>
 
-        <ErrorNote error={error} reconnect={reconnect} />
+        <ErrorNote error={error ?? failed} reconnect={reconnect} />
         <button type="submit" className="btn-primary w-full py-3.5 text-base" disabled={pending}>
           {pending && <Spinner />} Aggiungi al calendario
         </button>

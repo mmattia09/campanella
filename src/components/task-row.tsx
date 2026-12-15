@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useOptimistic } from "react";
 import { CheckCircle2, Circle } from "lucide-react";
 import { toggleTaskDone } from "@/app/actions";
 import type { TaskProgress } from "@/lib/event-model";
@@ -21,14 +21,20 @@ export function Progress({ value, max }: { value: number; max: number }) {
  * A task in a list: the circle marks it done (or not) at once, the rest opens
  * it. `showDue` is off where the list is already grouped by day.
  */
-/** Done / not done from the circle, shown at once; the page re-renders with the saved state. */
+/**
+ * Done / not done from the circle, shown at once. Past the action's answer
+ * the page shows the server's copy, which has the change before Google does;
+ * if Google then refuses it, the next sync puts the page back.
+ */
 function useTaskToggle(t: TaskProgress) {
   const { pending, error, exec } = useAction();
-  const [complete, setComplete] = useState(t.complete);
+  const [complete, setComplete] = useOptimistic(t.complete);
   const toggle = () => {
     const next = !complete;
-    setComplete(next);
-    exec(() => toggleTaskDone(t.eventId, t.id, next).then((r) => (r.ok ? r : (setComplete(!next), r))));
+    exec(() => {
+      setComplete(next);
+      return toggleTaskDone(t.eventId, t.id, next);
+    });
   };
   return { complete, toggle, pending, error };
 }

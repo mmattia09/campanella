@@ -21,6 +21,7 @@ import { dayOf, exitOf, type Schedule } from "@/lib/schedule";
 import { addDays, diffDays, formatDateShort, formatHours, relativeDay, todayRome, weekdayOf, type DateStr } from "@/lib/time";
 import { SessionCheck } from "./event-actions";
 import { useLeave } from "./drawer";
+import { useFailedDraft } from "./use-failed-draft";
 import { useAction } from "./use-action";
 import { ErrorNote, Spinner } from "./ui";
 
@@ -166,6 +167,9 @@ export function AnchorPicker({ value, onChange, due, token }: { value: Anchor; o
 
 /* ------------------------------------------------------------ create */
 
+/** What a task form keeps until its save reaches Google. */
+type TaskDraft = { fields: TaskFields; anchor: Anchor };
+
 export function NewTaskForm({
   subjects,
   anchorEvent,
@@ -179,13 +183,25 @@ export function NewTaskForm({
 }) {
   const router = useRouter();
   const { pending, error, reconnect, exec, setError } = useAction();
-  const [fields, setFields] = useState<TaskFields>({ title: "", subject: initialSubject ?? "", due: initialDue ?? addDays(todayRome(), 1), hours: 1, notes: "" });
-  const [anchor, setAnchor] = useState<Anchor>(anchorEvent ? { mode: "event", eventId: anchorEvent.id, label: anchorEvent.label } : { mode: "new" });
+  // Back after a save that didn't reach Google: as it was typed.
+  const draft = useFailedDraft<TaskDraft>();
+  const [failed, setFailed] = useState(draft?.message ?? null);
+  const [fields, setFields] = useState<TaskFields>(
+    draft?.data.fields ?? { title: "", subject: initialSubject ?? "", due: initialDue ?? addDays(todayRome(), 1), hours: 1, notes: "" },
+  );
+  const [anchor, setAnchor] = useState<Anchor>(
+    draft?.data.anchor ?? (anchorEvent ? { mode: "event", eventId: anchorEvent.id, label: anchorEvent.label } : { mode: "new" }),
+  );
 
   function save(e: React.FormEvent) {
     e.preventDefault();
     if (anchor.mode === "event" && !anchor.eventId) return setError("Scegli l'evento a cui agganciare il compito.");
-    exec(() => newTask(fields, anchor.mode === "event" ? anchor.eventId : undefined), (r) => router.push(`/compiti/${encodeURIComponent(r.taskId)}`));
+    setFailed(null);
+    exec(
+      () => newTask(fields, anchor.mode === "event" ? anchor.eventId : undefined),
+      (r) => router.push(`/compiti/${encodeURIComponent(r.taskId)}`),
+      { draft: { fields, anchor } satisfies TaskDraft },
+    );
   }
 
   return (
@@ -206,7 +222,7 @@ export function NewTaskForm({
           <AnchorPicker value={anchor} onChange={setAnchor} due={fields.due} />
         )}
       </div>
-      <ErrorNote error={error} reconnect={reconnect} />
+      <ErrorNote error={error ?? failed} reconnect={reconnect} />
       <button className="btn-primary w-full py-3.5 text-base" disabled={pending}>
         {pending && <Spinner />} Crea compito
       </button>
@@ -219,17 +235,21 @@ export function NewTaskForm({
 export function OrganizeForm({ token, inboxId, initial, subjects }: { token?: string; inboxId?: string; initial: TaskFields; subjects: string[] }) {
   const router = useRouter();
   const { pending, error, reconnect, exec, setError } = useAction();
-  const [fields, setFields] = useState<TaskFields>(initial);
-  const [anchor, setAnchor] = useState<Anchor>({ mode: "new" });
+  const draft = useFailedDraft<TaskDraft>();
+  const [failed, setFailed] = useState(draft?.message ?? null);
+  const [fields, setFields] = useState<TaskFields>(draft?.data.fields ?? initial);
+  const [anchor, setAnchor] = useState<Anchor>(draft?.data.anchor ?? { mode: "new" });
 
   function save(e: React.FormEvent) {
     e.preventDefault();
     if (anchor.mode === "new" && !fields.due) return setError("Scegli una scadenza o aggancialo a un evento.");
     if (anchor.mode === "event" && !anchor.eventId) return setError("Scegli l'evento a cui agganciare il compito.");
+    setFailed(null);
     exec(
       () => organizeInbox({ token, id: inboxId }, fields, anchor.mode === "event" ? anchor.eventId : undefined),
       // The organise link stays valid: it turns into the task page for planning.
       (r) => (token ? router.refresh() : router.push(`/compiti/${encodeURIComponent(r.taskId)}`)),
+      { draft: { fields, anchor } satisfies TaskDraft },
     );
   }
 
@@ -242,7 +262,7 @@ export function OrganizeForm({ token, inboxId, initial, subjects }: { token?: st
         <span className="label">Dove lo segno</span>
         <AnchorPicker value={anchor} onChange={setAnchor} due={fields.due} token={token} />
       </div>
-      <ErrorNote error={error} reconnect={reconnect} />
+      <ErrorNote error={error ?? failed} reconnect={reconnect} />
       <button className="btn-primary w-full py-3.5 text-base" disabled={pending}>
         {pending && <Spinner />} Salva nel calendario
       </button>
