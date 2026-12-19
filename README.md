@@ -41,8 +41,8 @@ an iPhone as a PWA.
   fit folds into "+N". **Oggi** shows today next to the next school day.
 - **Subject colours** — every subject gets a coloured tag, the same everywhere
   (common Italian subjects have fixed hues, any other one a colour of its own).
-- **Quick add** — a test (*verifica*), a substitution (*supplenza*) or a generic
-  event, each with its own Google colour (`colorId`). Place it on school periods ("3ª ora", or 2ª–4ª for a
+- **Quick add** — a test (*verifica*), an oral test (*interrogazione*, same
+  colour), a substitution (*supplenza*) or a generic event, each with its own Google colour (`colorId`). Place it on school periods ("3ª ora", or 2ª–4ª for a
   multi-hour block shown across every period it covers), at a free time, or for the
   whole day. Tapping an empty period in the calendar, or *Aggiungi in quest'ora* on a
   lesson, opens the form pre-filled (the lesson's subject included).
@@ -233,7 +233,7 @@ data is in Google Calendar and needs nothing from Campanella to survive.
   this week and upcoming tests.
 - **Calendario** — day or week; tap an event to open it, tap an empty period to
   add something there.
-- **Aggiungi** — *Verifica*, *Supplenza* or *Evento*, then day → periods (tap one, tap another
+- **Aggiungi** — *Verifica*, *Interrogazione*, *Supplenza* or *Evento*, then day → periods (tap one, tap another
   for a range) or a free time.
 - **Compiti** — open tasks with progress and unassigned hours; in a task, pick a
   day and either an existing homework block or a time for a new session.

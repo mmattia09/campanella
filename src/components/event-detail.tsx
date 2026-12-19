@@ -1,7 +1,7 @@
 /* Server component: rendered by the event page and by the drawer slot. */
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BookOpenCheck, CalendarPlus, ExternalLink, ListPlus, MoveRight, UserRoundCog } from "lucide-react";
+import { BookOpenCheck, CalendarPlus, ExternalLink, ListPlus, Mic, MoveRight, UserRoundCog } from "lucide-react";
 import { ChangeOutcomeButton, DeleteEventButton, SessionCheck } from "./event-actions";
 import { GoogleProblem } from "./google-problem";
 import { OutcomePrompt, ReplaceLessonsButton } from "./outcome-prompt";
@@ -9,7 +9,7 @@ import { eventColor } from "@/lib/colors";
 import { TaskRow } from "./task-row";
 import { Dot, ErrorNote, SubjectTag } from "./ui";
 import { getCalendar, getSchedule } from "@/lib/config";
-import { describeCut, eventSubject, lessonCuts, needsOutcome, placeTasks, replacesLessons, type EventKind } from "@/lib/event-model";
+import { describeCut, eventSubject, isOral, lessonCuts, needsOutcome, placeTasks, replacesLessons, type EventKind } from "@/lib/event-model";
 import { eventsOnDay, getEvent, listEvents } from "@/lib/events";
 import { load } from "@/lib/load";
 import { loadTasks } from "@/lib/tasks";
@@ -73,6 +73,7 @@ export async function EventDetail({ id }: { id: string }) {
   };
   const ADD = [
     ["verifica", "Verifica", BookOpenCheck],
+    ["interrogazione", "Interrogazione", Mic],
     ["supplenza", "Supplenza", UserRoundCog],
     ["evento", "Evento", CalendarPlus],
   ] as const;
@@ -81,7 +82,7 @@ export async function EventDetail({ id }: { id: string }) {
     <div className="space-y-4">
       <div className="space-y-1 px-1">
         <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-muted">
-          <Dot color={color} /> {KIND_LABEL[e.kind]}
+          <Dot color={color} /> {isOral(e) ? "Interrogazione" : KIND_LABEL[e.kind]}
           {e.meta?.subject && <SubjectTag subject={e.meta.subject} />}
         </p>
         <h1 className={`text-[26px] font-bold leading-tight tracking-tight ${e.meta?.outcome?.status === "no" ? "line-through opacity-60" : ""}`}>{e.title}</h1>
@@ -173,9 +174,9 @@ export async function EventDetail({ id }: { id: string }) {
       {!e.allDay && e.kind !== "verifica" && e.kind !== "supplenza" && (
         <section>
           <h2 className="section-title">Aggiungi in quest&apos;ora</h2>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             {ADD.map(([tipo, label, Icon]) => (
-              <Link key={tipo} href={addHref(tipo)} className="btn-secondary flex-col gap-1 px-2 text-sm sm:flex-row sm:gap-2">
+              <Link key={tipo} href={addHref(tipo)} className="btn-secondary px-2 text-sm">
                 <Icon className="size-4" /> {label}
               </Link>
             ))}

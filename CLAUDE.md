@@ -56,7 +56,9 @@ pnpm check        # all of the above, run before every push
   `ifSaveFails`. The organise page with a token writes inline (`writeInline`):
   it has no way to hear of a failure later.
 - `src/lib/event-model.ts` — client-safe types and pure logic: `classify`,
-  `layoutDay` (side-by-side columns), `collectTasks` (progress), `needsOutcome`.
+  `isOral` (an interrogazione is a `verifica` with `meta.oral`, so every rule for
+  tests applies), `layoutDay` (side-by-side columns), `collectTasks` (progress),
+  `needsOutcome`.
 - `src/lib/tasks.ts` — tasks (`meta.tasks` on an event) and sessions
   (`meta.allocations` on session events or existing homework blocks).
 - `src/app/actions.ts` — all server actions (they end with `refresh()` of the

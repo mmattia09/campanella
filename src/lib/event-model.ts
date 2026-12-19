@@ -60,6 +60,11 @@ export function classify(e: Omit<CalEvent, "kind">): EventKind {
   return "altro";
 }
 
+/** An oral test: added as one, or a test called "interrogazione". */
+export function isOral(e: Pick<CalEvent, "kind" | "title" | "meta">): boolean {
+  return e.kind === "verifica" && (e.meta?.oral ?? /\binterrogazion/i.test(e.title));
+}
+
 /** Can host homework sessions: a "compiti"/"studio" block or a session event. */
 export function isHomeworkBlock(e: CalEvent): boolean {
   return !e.allDay && (e.kind === "blocco" || e.kind === "sessione");

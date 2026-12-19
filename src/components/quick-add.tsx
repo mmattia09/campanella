@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BookOpenCheck, CalendarPlus, UserRoundCog } from "lucide-react";
+import { BookOpenCheck, CalendarPlus, Mic, UserRoundCog } from "lucide-react";
 import { quickAdd } from "@/app/actions";
 import { GOOGLE_COLORS, textOn, type ColorRoles } from "@/lib/colors";
 import { dayOf, type Schedule } from "@/lib/schedule";
@@ -13,20 +13,22 @@ import { useAction } from "./use-action";
 import { useFailedDraft } from "./use-failed-draft";
 import { ErrorNote, Spinner, StepTitle, SubjectTag } from "./ui";
 
+export type AddKind = "verifica" | "interrogazione" | "evento" | "supplenza";
+
 /** Title used when none is typed: "verifica di matematica", "supplenza". */
-function defaultTitle(kind: "verifica" | "evento" | "supplenza", subject: string): string {
+function defaultTitle(kind: AddKind, subject: string): string {
   if (kind === "evento") return "";
-  const label = kind === "verifica" ? "verifica" : "supplenza";
-  return subject ? `${label} di ${subject}` : kind === "supplenza" ? label : "";
+  return subject ? `${kind} di ${subject}` : kind === "supplenza" ? kind : "";
 }
 
 const KINDS = [
-  ["verifica", "Verifica", "compito in classe, interrogazione", BookOpenCheck],
-  ["supplenza", "Supplenza", "un'ora con un altro prof", UserRoundCog],
-  ["evento", "Evento", "gita, assemblea, colloquio", CalendarPlus],
+  ["verifica", "Verifica", "scritta o pratica", BookOpenCheck],
+  ["interrogazione", "Interrogazione", "orale", Mic],
+  ["supplenza", "Supplenza", "un altro prof", UserRoundCog],
+  ["evento", "Evento", "gita, assemblea…", CalendarPlus],
 ] as const;
 
-type Draft = { kind: "verifica" | "evento" | "supplenza"; title: string; subject: string; notes: string; slot: SlotState };
+type Draft = { kind: AddKind; title: string; subject: string; notes: string; slot: SlotState };
 
 export function QuickAdd({
   schedule,
@@ -47,7 +49,7 @@ export function QuickAdd({
   initialPeriodTo?: number;
   initialTime?: { start: string; end: string };
   initialSubject?: string;
-  initialKind: "verifica" | "evento" | "supplenza";
+  initialKind: AddKind;
 }) {
   const leave = useLeave();
   const { pending, error, reconnect, exec, setError } = useAction();
@@ -104,18 +106,18 @@ export function QuickAdd({
     );
   }
 
-  const color = GOOGLE_COLORS[colors[kind]]?.hex ?? "#888";
+  const color = GOOGLE_COLORS[colors[kind === "interrogazione" ? "verifica" : kind]]?.hex ?? "#888";
   const typedTitle = title.trim() || defaultTitle(kind, subject.trim());
   const ready = !!slotToInput(slot) && !!typedTitle;
 
   return (
     // One column in the drawer; two (what | when) on a wide page. Decided by the room it has.
     <form data-wide onSubmit={submit} className="@container">
-      <div className="space-y-5 @3xl:grid @3xl:grid-cols-2 @3xl:items-start @3xl:gap-6 @3xl:space-y-0">
-        <div className="space-y-5">
+      <div className="space-y-5 @3xl:grid @3xl:grid-cols-2 @3xl:grid-rows-[auto_1fr] @3xl:items-start @3xl:gap-6 @3xl:space-y-0">
+        <div className="space-y-5 @3xl:row-span-2">
           <section>
             <StepTitle n={1}>Cosa</StepTitle>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {KINDS.map(([k, label, hint, Icon]) => {
                 const on = kind === k;
                 return (
@@ -124,12 +126,14 @@ export function QuickAdd({
                     key={k}
                     onClick={() => setKind(k)}
                     aria-pressed={on}
-                    className={`card flex flex-col items-start gap-1 p-3 text-left transition active:scale-[0.98] ${on ? "shadow-sm" : "hover:border-muted"}`}
+                    className={`card flex items-center gap-2.5 p-3 text-left transition active:scale-[0.98] ${on ? "shadow-sm" : "hover:border-muted"}`}
                     style={on ? { background: color, borderColor: color, color: textOn(color) } : undefined}
                   >
-                    <Icon className="size-5" />
-                    <span className="text-[15px] font-semibold leading-tight">{label}</span>
-                    <span className={`text-[11px] leading-tight ${on ? "opacity-85" : "text-muted"}`}>{hint}</span>
+                    <Icon className="size-5 shrink-0" />
+                    <span className="min-w-0">
+                      <span className="block text-[15px] font-semibold leading-tight">{label}</span>
+                      <span className={`block text-[11px] leading-tight ${on ? "opacity-85" : "text-muted"}`}>{hint}</span>
+                    </span>
                   </button>
                 );
               })}
@@ -142,7 +146,7 @@ export function QuickAdd({
               {kind !== "evento" && (
                 <div>
                   {subjects.length > 0 && (
-                    <div className="mb-2 flex flex-wrap gap-1.5">
+                    <div className="mb-3 flex flex-wrap gap-2">
                       {subjects.map((s) => {
                         const on = s.toLowerCase() === subject.trim().toLowerCase();
                         return (
@@ -151,7 +155,7 @@ export function QuickAdd({
                             key={s}
                             onClick={() => setSubject(on ? "" : s)}
                             aria-pressed={on}
-                            className={`rounded-lg transition active:scale-95 ${on ? "ring-2 ring-accent ring-offset-1 ring-offset-surface" : "opacity-80 hover:opacity-100"}`}
+                            className={`flex max-w-full rounded-md transition active:scale-95 ${on ? "ring-2 ring-accent ring-offset-1 ring-offset-surface" : "opacity-80 hover:opacity-100"}`}
                           >
                             <SubjectTag subject={s} />
                           </button>
@@ -175,7 +179,7 @@ export function QuickAdd({
                   className="input"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder={kind === "evento" ? "es. assemblea d'istituto" : defaultTitle(kind, subject.trim()) || "es. verifica sulle derivate"}
+                  placeholder={kind === "evento" ? "es. assemblea d'istituto" : defaultTitle(kind, subject.trim()) || (kind === "interrogazione" ? "es. interrogazione sul Rinascimento" : "es. verifica sulle derivate")}
                   autoCapitalize="none"
                   enterKeyHint="next"
                 />
@@ -194,26 +198,30 @@ export function QuickAdd({
           </section>
         </div>
 
-        <div className="space-y-5">
-          <section>
-            <StepTitle n={3}>Quando</StepTitle>
-            <div className="card p-4">
-              <SlotPicker schedule={schedule} value={slot} onChange={setSlot} />
-            </div>
-          </section>
-
-          <div className={`space-y-3 ${inDrawer ? "sticky bottom-0 -mx-4 border-t border-border bg-bg/95 px-4 pb-1 pt-3 backdrop-blur" : ""}`}>
-            <ErrorNote error={error ?? failed} reconnect={reconnect} />
-            <p className="flex items-center gap-2 truncate px-1 text-sm text-muted" aria-live="polite">
-              <span className="size-2.5 shrink-0 rounded-full" style={{ background: color }} />
-              <span className="truncate">
-                <span className="font-semibold text-text">{typedTitle || "Senza titolo"}</span> · {describeSlot(schedule, slot)}
-              </span>
-            </p>
-            <button type="submit" className="btn-primary w-full py-3.5 text-base" disabled={pending || !ready}>
-              {pending && <Spinner />} Aggiungi al calendario
-            </button>
+        <section>
+          <StepTitle n={3}>Quando</StepTitle>
+          <div className="card p-4">
+            <SlotPicker schedule={schedule} value={slot} onChange={setSlot} />
           </div>
+        </section>
+
+        {/* In the drawer the bar stays at the very bottom, whatever the step in view: data-drawer-bar
+            takes away the drawer's bottom padding, where the form would show through under it. */}
+        <div
+          data-drawer-bar={inDrawer || undefined}
+          className={`space-y-3 @3xl:col-start-2 ${inDrawer ? "sticky bottom-0 z-10 -mx-4 border-t border-border bg-bg px-4 pb-2 pt-3" : ""}`}
+        >
+          <ErrorNote error={error ?? failed} reconnect={reconnect} />
+          <div className="flex items-start gap-2 px-1 text-sm" aria-live="polite">
+            <span className="mt-[5px] size-2.5 shrink-0 rounded-full" style={{ background: color }} />
+            <div className="min-w-0">
+              <p className="truncate font-semibold">{typedTitle || "Senza titolo"}</p>
+              <p className="text-muted">{describeSlot(schedule, slot)}</p>
+            </div>
+          </div>
+          <button type="submit" className="btn-primary w-full py-3.5 text-base" disabled={pending || !ready}>
+            {pending && <Spinner />} Aggiungi al calendario
+          </button>
         </div>
       </div>
     </form>

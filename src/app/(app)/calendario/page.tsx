@@ -112,7 +112,7 @@ function CalendarGrid({ view, date, schedule, calColor, events, tasks }: ViewPro
       />
       <p className="mt-4 px-1 text-center text-xs text-muted">
         <span className="lg:hidden">Tocca</span>
-        <span className="hidden lg:inline">Clicca</span> un&apos;ora libera per aggiungere lì una verifica, una supplenza o un evento.
+        <span className="hidden lg:inline">Clicca</span> un&apos;ora libera per aggiungere lì una verifica, un&apos;interrogazione, una supplenza o un evento.
       </p>
     </>
   );

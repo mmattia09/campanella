@@ -32,7 +32,7 @@ export const DEFAULT_COLORS: ColorRoles = {
 };
 
 export const ROLE_LABELS: Record<keyof ColorRoles, string> = {
-  verifica: "Verifiche",
+  verifica: "Verifiche e interrogazioni",
   evento: "Eventi",
   supplenza: "Supplenze",
   sessione: "Sessioni di compiti",

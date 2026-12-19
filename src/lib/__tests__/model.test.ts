@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classify, cleanTitle, collectTasks, layoutDay, describeCut, lessonCuts, lowerFirst, needsOutcome, placeTasks, freeStarts, tasksByDay, type TaskProgress, onDay, type CalEvent } from "../event-model";
+import { classify, cleanTitle, collectTasks, layoutDay, describeCut, lessonCuts, lowerFirst, needsOutcome, placeTasks, freeStarts, isOral, tasksByDay, type TaskProgress, onDay, type CalEvent } from "../event-model";
 import { inferSchedule, periodsCovered, defaultSchedule } from "../schedule";
 
 function ev(p: Partial<CalEvent> & { id: string }): CalEvent {
@@ -283,5 +283,17 @@ describe("freeStarts", () => {
 
   it("finds nothing when the session is longer than every gap", () => {
     expect(freeStarts([[900, 960]], 870, 1000, 60)).toEqual([]);
+  });
+});
+
+describe("isOral", () => {
+  it("knows an interrogazione by its mark or its name, only among tests", () => {
+    const oral = (p: Partial<CalEvent>) => isOral(ev({ id: "x", kind: "verifica", ...p }));
+    expect(oral({ title: "orale di storia", meta: { v: 1, kind: "verifica", oral: true } })).toBe(true);
+    expect(oral({ title: "interrogazione di storia" })).toBe(true);
+    expect(oral({ title: "verifica di storia" })).toBe(false);
+    // Added as a written test: its title doesn't change that.
+    expect(oral({ title: "verifica e interrogazioni", meta: { v: 1, kind: "verifica", oral: false } })).toBe(false);
+    expect(oral({ title: "interrogazione", kind: "evento" })).toBe(false);
   });
 });

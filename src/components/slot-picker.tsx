@@ -60,14 +60,14 @@ export function SlotPicker({ schedule, value, onChange, allowAllDay = true }: { 
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-1.5">
+      <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
         {quick.map((d) => (
           <button
             type="button"
             key={d}
             onClick={() => setDate(d)}
             aria-pressed={value.date === d}
-            className={`flex w-12 flex-col items-center rounded-xl border py-1.5 transition active:scale-95 ${
+            className={`flex min-w-0 flex-col items-center rounded-xl border py-1.5 transition active:scale-95 ${
               value.date === d ? "border-accent bg-accent text-accent-text shadow-sm" : "border-border bg-surface hover:border-muted"
             }`}
           >
@@ -77,11 +77,11 @@ export function SlotPicker({ schedule, value, onChange, allowAllDay = true }: { 
             <span className="text-lg font-bold leading-tight tabular-nums">{Number(d.slice(8))}</span>
           </button>
         ))}
-        <label className={`flex min-w-32 flex-1 flex-col justify-center rounded-xl border px-2 py-1 ${quick.includes(value.date) ? "border-border bg-surface" : "border-accent bg-accent-soft"}`}>
-          <span className="text-[10px] font-semibold uppercase text-muted">altro giorno</span>
+        <label className={`col-span-7 mt-1 flex items-center justify-between gap-3 rounded-xl border px-3 ${quick.includes(value.date) ? "border-border bg-surface" : "border-accent bg-accent-soft"}`}>
+          <span className="shrink-0 text-sm text-muted">Altro giorno</span>
           <input
             type="date"
-            className="w-full bg-transparent text-[16px] font-medium outline-none"
+            className="min-w-0 bg-transparent text-right text-[16px] font-medium outline-none"
             value={value.date}
             onChange={(e) => e.target.value && setDate(e.target.value)}
           />

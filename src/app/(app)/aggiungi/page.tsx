@@ -20,7 +20,7 @@ export default async function AddPage({ searchParams }: { searchParams: Promise<
   const time = isTimeStr(sp.inizio) && isTimeStr(sp.fine) && sp.inizio < sp.fine ? { start: sp.inizio, end: sp.fine } : undefined;
   return (
     <>
-      <PageHeader title="Aggiungi" subtitle="Una verifica, una supplenza o un evento, su un'ora di scuola o in orario libero" />
+      <PageHeader title="Aggiungi" subtitle="Su un'ora di scuola o in orario libero" />
       <QuickAdd
         schedule={getSchedule()}
         colors={getColors()}
@@ -30,7 +30,7 @@ export default async function AddPage({ searchParams }: { searchParams: Promise<
         initialPeriodTo={period(to)}
         initialTime={time}
         initialSubject={sp.materia?.slice(0, 80)}
-        initialKind={sp.tipo === "evento" || sp.tipo === "supplenza" ? sp.tipo : "verifica"}
+        initialKind={sp.tipo === "evento" || sp.tipo === "supplenza" || sp.tipo === "interrogazione" ? sp.tipo : "verifica"}
       />
     </>
   );

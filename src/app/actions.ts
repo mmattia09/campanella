@@ -142,7 +142,8 @@ function resolveSlot(slot: SlotInput): { date: string; start?: string; end?: str
 /* ------------------------------------------------------------- quick add */
 
 const QuickAddSchema = z.object({
-  kind: z.enum(["verifica", "evento", "supplenza"]),
+  // "interrogazione" is stored as a "verifica" with `oral`: same colour, same rules.
+  kind: z.enum(["verifica", "interrogazione", "evento", "supplenza"]),
   title: z.string().trim().min(1, "Scrivi un titolo.").max(200, "Il titolo è troppo lungo (al massimo 200 caratteri)."),
   subject: z.string().trim().max(80, "La materia è troppo lunga (al massimo 80 caratteri).").optional(),
   notes: z.string().max(4000, "Le note sono troppo lunghe (al massimo 4000 caratteri).").optional(),
@@ -157,6 +158,8 @@ export async function quickAdd(
     const data = QuickAddSchema.parse(input);
     const slot = resolveSlot(data.slot);
     const colors = getColors();
+    const oral = data.kind === "interrogazione";
+    const kind = data.kind === "interrogazione" ? "verifica" : data.kind;
     const title = lowerFirst(
       data.kind !== "evento" && data.subject && !data.title.toLowerCase().includes(data.subject.toLowerCase())
         ? `${data.title} – ${data.subject}`
@@ -167,9 +170,9 @@ export async function quickAdd(
       date: slot.date,
       start: slot.start,
       end: slot.end,
-      colorId: colors[data.kind],
+      colorId: colors[kind],
       text: data.notes?.trim() ?? "",
-      meta: { v: 1, kind: data.kind, subject: data.subject || undefined, periods: slot.periods },
+      meta: { v: 1, kind, oral: kind === "verifica" ? oral : undefined, subject: data.subject || undefined, periods: slot.periods },
     });
     const past = new Date(ev.endISO).getTime() <= Date.now();
     // For an event added after the fact, the "è successo?" that follows names the lessons it overlaps.
