@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CircleAlert, RefreshCw, X } from "lucide-react";
 import { forceSync, showLatest } from "@/app/actions";
 import { goBackTo, here, pendingSaves, SAVES_EVENT, SEEN_EVENT, settleSave, type Save } from "./saves";
+import { toastError } from "./toast";
 import { useAction } from "./use-action";
 
 type SyncAnswer = {
@@ -18,6 +19,8 @@ type Failure = { batch: string; message: string; reconnect: boolean };
 
 /** While a save is on its way to Google, ask about it this often. */
 const SAVE_POLL = 700;
+/** How long a form may take to go on to the next page after its save. */
+const EARLY_MS = 2000;
 
 /**
  * Pages open at once from the browser's cache (or the server's snapshot);
@@ -57,6 +60,18 @@ export function CalendarSync({ version }: { version: number }) {
     return () => window.removeEventListener(SEEN_EVENT, saw);
   }, []);
 
+  // A save that failed before its form had gone on to the next page: opened
+  // again as soon as that page takes over.
+  const early = useRef<{ save: Save; until: number } | null>(null);
+
+  const reopen = useCallback(
+    (save: Save) => {
+      leaving.current = { to: save.returnTo, until: Date.now() + 5000 };
+      goBackTo(save, router);
+    },
+    [router],
+  );
+
   /** Ask the server; returns the saves that failed. */
   const check = useCallback(async (): Promise<Failure[]> => {
     if (document.visibilityState !== "visible") return [];
@@ -75,17 +90,29 @@ export function CalendarSync({ version }: { version: number }) {
     for (const save of saves) {
       if (r.pending.includes(save.batch)) continue;
       const f = r.failed.find((x) => x.batch === save.batch);
-      if (settleSave(save, f?.message ?? null) && save.returnTo !== here()) back = save;
+      if (settleSave(save, f?.message ?? null)) {
+        if (save.returnTo !== here()) back = save;
+        else early.current = { save, until: Date.now() + EARLY_MS };
+      }
       if (f) failed.push(f);
     }
     if (back) {
-      leaving.current = { to: back.returnTo, until: Date.now() + 5000 };
-      goBackTo(back, router.push);
+      reopen(back);
       return failed;
     }
     if (leaving.current) {
       if (here() !== leaving.current.to && Date.now() < leaving.current.until) return failed;
       leaving.current = null;
+    }
+    if (early.current) {
+      // A refresh now would get in the way of the page that is about to open
+      // (Next then adds it to the history where it should replace the form).
+      if (Date.now() < early.current.until) {
+        window.clearTimeout(timer.current);
+        timer.current = window.setTimeout(() => window.dispatchEvent(new Event(SAVES_EVENT)), EARLY_MS);
+        return failed;
+      }
+      early.current = null;
     }
     if (r.changed) {
       showLatest()
@@ -97,7 +124,7 @@ export function CalendarSync({ version }: { version: number }) {
     window.clearTimeout(timer.current);
     if (r.pending.length) timer.current = window.setTimeout(() => window.dispatchEvent(new Event(SAVES_EVENT)), SAVE_POLL);
     return failed;
-  }, [router]);
+  }, [reopen]);
 
   const report = useCallback(async () => {
     if (busy.current) return void (again.current = true);
@@ -115,8 +142,13 @@ export function CalendarSync({ version }: { version: number }) {
   }, [check]);
 
   useEffect(() => {
+    const e = early.current;
+    if (e && e.save.returnTo !== here()) {
+      early.current = null;
+      if (Date.now() < e.until) reopen(e.save);
+    }
     void report();
-  }, [path, search, report]);
+  }, [path, search, report, reopen]);
 
   useEffect(() => {
     const run = () => void report();
@@ -131,7 +163,7 @@ export function CalendarSync({ version }: { version: number }) {
 
   if (!failures.length) return null;
   return (
-    <div role="alert" className="fixed inset-x-3 bottom-24 z-50 mx-auto max-w-md space-y-2 lg:bottom-6">
+    <div role="alert" className="pointer-events-auto space-y-2">
       {failures.map((f) => (
         <div key={f.batch} className="card flex animate-[rise_220ms_ease-out] items-start gap-3 border-danger/40 p-3 shadow-lg">
           <CircleAlert className="mt-0.5 size-5 shrink-0 text-danger" />
@@ -164,7 +196,7 @@ export function RefreshButton({ label = false }: { label?: boolean }) {
   return (
     <button
       type="button"
-      onClick={() => exec(() => forceSync())}
+      onClick={() => exec(() => forceSync(), undefined, { onFail: toastError })}
       disabled={pending}
       title={error ?? "Aggiorna da Google Calendar"}
       aria-label="Aggiorna"

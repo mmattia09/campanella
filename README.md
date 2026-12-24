@@ -38,14 +38,17 @@ an iPhone as a PWA.
   side, so a test scheduled during a lesson appears *next to* the lesson rather
   than replacing it. Homework due that day sits inside the lesson of its subject
   (or the event it was written on), with a circle to tick it off; what does not
-  fit folds into "+N". **Oggi** shows today next to the next school day.
+  fit folds into "+N". Swipe, or use the arrow keys, to move between days and
+  weeks. **Oggi** shows today next to the next school day.
 - **Subject colours** — every subject gets a coloured tag, the same everywhere
   (common Italian subjects have fixed hues, any other one a colour of its own).
 - **Quick add** — a test (*verifica*), an oral test (*interrogazione*, same
   colour), a substitution (*supplenza*) or a generic event, each with its own Google colour (`colorId`). Place it on school periods ("3ª ora", or 2ª–4ª for a
   multi-hour block shown across every period it covers), at a free time, or for the
   whole day. Tapping an empty period in the calendar, or *Aggiungi in quest'ora* on a
-  lesson, opens the form pre-filled (the lesson's subject included).
+  lesson, opens the form pre-filled (the lesson's subject included). **Modifica**
+  on the event changes its title, subject, time and notes later on. A form closed
+  by mistake keeps what was typed until it is opened again.
 - **"È successo?"** — once a test or event is over, the app asks: **sì**, **no**,
   or **spostato** (pick the new slot and the event moves there, keeping a history
   of where it was). The answer is saved in the event. A timed test or
@@ -229,10 +232,11 @@ data is in Google Calendar and needs nothing from Campanella to survive.
 
 ## Usage
 
-- **Oggi** — today's timeline, events waiting for an "è successo?", homework due
-  this week and upcoming tests.
+- **Oggi** — today's timeline, events waiting for an "è successo?" (tap one to
+  answer), homework due this week and upcoming tests, each with **Pianifica** to
+  set aside hours to study for it.
 - **Calendario** — day or week; tap an event to open it, tap an empty period to
-  add something there.
+  add something there. **Aggiungi** starts from the day in view.
 - **Aggiungi** — *Verifica*, *Interrogazione*, *Supplenza* or *Evento*, then day → periods (tap one, tap another
   for a range) or a free time.
 - **Compiti** — open tasks with progress and unassigned hours; in a task, pick a

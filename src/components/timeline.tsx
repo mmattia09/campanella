@@ -61,12 +61,12 @@ function BlockTask({ task: t, more = 0, eventId }: { task: TaskProgress; more?: 
         aria-pressed={complete}
         aria-label={complete ? `Segna «${t.title}» come da fare` : `Segna «${t.title}» come fatto`}
         title={error ?? undefined}
-        className="shrink-0 py-0.5 pl-1 pr-0.5"
+        className="shrink-0 py-0.5 pl-1 pr-0.5 pointer-coarse:py-1.5 pointer-coarse:pl-2.5 pointer-coarse:pr-2"
       >
         {complete ? (
-          <CheckCircle2 className="size-3 animate-[pop_250ms_ease-out] text-ok lg:size-3.5" />
+          <CheckCircle2 className="size-3 animate-[pop_250ms_ease-out] text-ok lg:size-3.5 pointer-coarse:size-4" />
         ) : (
-          <Circle className={`size-3 lg:size-3.5 ${error ? "text-danger" : "text-muted hover:text-ok"}`} />
+          <Circle className={`size-3 lg:size-3.5 pointer-coarse:size-4 ${error ? "text-danger" : "text-muted hover:text-ok"}`} />
         )}
       </button>
       <Link href={`/compiti/${encodeURIComponent(t.id)}`} className={`min-w-0 flex-1 truncate py-0.5 pr-1 font-medium hover:underline ${complete ? "text-muted line-through" : ""}`}>
@@ -87,7 +87,7 @@ function BlockTask({ task: t, more = 0, eventId }: { task: TaskProgress; more?: 
  * fits (or the block is too narrow), a badge on the corner says how many
  * there are.
  */
-function BlockTasks({ tasks: all, eventId }: { tasks: TaskProgress[]; eventId: string }) {
+function BlockTasks({ tasks: all, eventId, covered }: { tasks: TaskProgress[]; eventId: string; covered: boolean }) {
   // What is still to do comes first.
   const tasks = [...all].sort((a, b) => Number(a.complete) - Number(b.complete));
   const list = useRef<HTMLUListElement>(null);
@@ -118,11 +118,13 @@ function BlockTasks({ tasks: all, eventId }: { tasks: TaskProgress[]; eventId: s
       {fit === 0 && (
         <EventLink
           id={eventId}
-          className="absolute right-0.5 top-0.5 z-10 inline-flex items-center gap-0.5 rounded-full bg-surface/90 px-1 text-[10px] font-semibold text-text"
+          className={`absolute z-10 inline-flex items-center gap-0.5 rounded-full bg-surface/90 text-[10px] font-semibold text-text ${
+            covered ? "bottom-0.5 left-0 md:left-1 md:px-1" : "bottom-0.5 left-1 px-1"
+          }`}
           aria-label={`${tasks.length} compiti`}
         >
           <ListChecks className="size-3" />
-          {tasks.length}
+          <span className={covered ? "max-md:hidden" : ""}>{tasks.length}</span>
         </EventLink>
       )}
     </>
@@ -136,6 +138,8 @@ function EventBlock({
   ask,
   minutes,
   tasks,
+  over,
+  covered,
 }: {
   e: CalEvent;
   color: string;
@@ -143,6 +147,9 @@ function EventBlock({
   ask: boolean;
   minutes: number;
   tasks?: TaskProgress[];
+  /** In a phone's week: drawn over a lesson, or a lesson whose title is under one (see `Placed`). */
+  over: boolean;
+  covered: boolean;
 }) {
   const lesson = e.kind === "lezione" || e.kind === "pausa" || e.kind === "altro";
   const cancelled = e.meta?.outcome?.status === "no";
@@ -161,7 +168,7 @@ function EventBlock({
   return (
     // The link covers the block; the tasks sit above it with their own.
     <div
-      className={`relative flex h-full animate-[fade-in_250ms_ease-out] flex-col overflow-hidden rounded-lg border-l-[3px] px-1.5 ${short ? "py-0.5" : "py-1"} text-left leading-tight transition-[filter] hover:brightness-95 dark:hover:brightness-110 ${compact ? "text-[10px] lg:text-xs" : "text-[13px]"}`}
+      className={`relative flex h-full animate-[fade-in_250ms_ease-out] flex-col overflow-hidden rounded-lg border-l-[3px] px-1.5 ${short ? "py-0.5" : "py-1"} text-left leading-tight transition-[filter] hover:brightness-95 dark:hover:brightness-110 ${compact ? "text-[10px] md:text-xs" : "text-[13px]"}`}
       style={{
         borderColor: color,
         background: lesson ? `color-mix(in srgb, ${color} 14%, var(--surface))` : color,
@@ -170,20 +177,30 @@ function EventBlock({
     >
       <EventLink id={e.id} className="absolute inset-0 rounded-lg active:bg-black/5" aria-label={e.title} />
       <span className={`pointer-events-none relative flex items-start gap-1 font-semibold ${cancelled ? "line-through opacity-70" : ""}`}>
-        <span className={`${clamp} ${compact ? "break-words hyphens-auto" : ""}`}>{e.title}</span>
+        <span className={`${clamp} ${compact ? "break-words hyphens-auto" : ""} ${covered ? "max-md:hidden" : ""}`}>
+          {/* The colour says it is a test: in a narrow column the subject is what there is room for. */}
+          {over && !lesson && e.meta?.subject ? (
+            <>
+              <span className="md:hidden">{e.meta.subject}</span>
+              <span className="max-md:hidden">{e.title}</span>
+            </>
+          ) : (
+            e.title
+          )}
+        </span>
         {!compact && <Outcome e={e} />}
         {!compact && sessionsDone ? <Check className="size-3.5 shrink-0" strokeWidth={3} /> : null}
       </span>
       {e.start && showTime && (
-        <span className={`pointer-events-none relative opacity-80 ${compact ? "hidden lg:block" : ""}`}>
+        <span className={`pointer-events-none relative opacity-80 ${compact ? "hidden md:block" : ""}`}>
           {e.start}–{e.end}
         </span>
       )}
-      {withTasks && <BlockTasks tasks={tasks} eventId={e.id} />}
-      {ask && (
+      {withTasks && <BlockTasks tasks={tasks} eventId={e.id} covered={covered} />}
+      {ask && compact && <CircleHelp aria-label="È successo?" className="pointer-events-none absolute bottom-0.5 right-0.5 size-3.5 rounded-full bg-white/90 text-black" />}
+      {ask && !compact && (
         <span className="pointer-events-none relative mt-auto inline-flex w-fit items-center gap-0.5 rounded-full bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-black">
-          <CircleHelp className="size-3" />
-          {compact ? "?" : "È successo?"}
+          <CircleHelp className="size-3" /> È successo?
         </span>
       )}
     </div>
@@ -214,7 +231,7 @@ export function TimeGrid({
   columns: Column[];
   calendarColor: string;
   compact?: boolean;
-  /** On desktop, stretch the day to the window's height (the calendar page). */
+  /** On tablets and desktop, stretch the day to the window's height (the calendar page). */
   fill?: boolean;
 }) {
   const now = useNow();
@@ -236,7 +253,7 @@ export function TimeGrid({
   return (
     <div
       className={`card overflow-clip ${compact ? "[--ppm:0.8px]" : "[--ppm:1.15px]"} ${
-        fill ? "lg:[--ppm:max(0.9px,calc((100dvh_-_15.5rem)/var(--range)))]" : compact ? "lg:[--ppm:1.1px]" : ""
+        fill ? "md:[--ppm:max(1.1px,calc((100dvh_-_21rem)/var(--range)))] lg:[--ppm:max(0.9px,calc((100dvh_-_15.5rem)/var(--range)))]" : compact ? "md:[--ppm:1.1px]" : ""
       }`}
       style={{ "--range": to - from } as React.CSSProperties}
     >
@@ -282,7 +299,7 @@ export function TimeGrid({
                         <EventLink
                           key={e.id}
                           id={e.id}
-                          className={`truncate rounded-md px-1.5 py-1 font-medium text-white ${compact ? "text-[10px]" : "text-[13px]"} ${e.meta?.tasks?.length && e.meta.tasks.every((t) => t.done) ? "line-through opacity-60" : ""}`}
+                          className={`truncate rounded-md px-1.5 py-1 font-medium text-white ${compact ? "text-[10px] md:text-xs" : "text-[13px]"} ${e.meta?.tasks?.length && e.meta.tasks.every((t) => t.done) ? "line-through opacity-60" : ""}`}
                           style={{ background: color, color: textOn(color) }}
                         >
                           {e.title}
@@ -293,7 +310,7 @@ export function TimeGrid({
                     <TaskChip key={t.id} task={t} compact={compact} />
                   ))}
                   {compact && rest.length > WEEK_TASKS && (
-                    <Link href={`/calendario?vista=giorno&data=${c.date}`} className="px-1 text-[10px] font-medium text-muted lg:text-xs">
+                    <Link href={`/calendario?vista=giorno&data=${c.date}`} className="px-1 text-[10px] font-medium text-muted md:text-xs">
                       +{rest.length - WEEK_TASKS} compiti
                     </Link>
                   )}
@@ -341,15 +358,20 @@ export function TimeGrid({
                       </Link>
                     );
                   })}
-                  {placed.map(({ event: e, col, cols }) => {
+                  {placed.map(({ event: e, col, cols, over, covered }) => {
                     const minutes = Math.min(e.endMin, to) - Math.max(e.startMin, from);
                     const top = px(Math.max(e.startMin, from) - from);
                     const h = `max(18px, ${px(minutes, 2)})`;
+                    // Side by side; in a phone's week, too narrow for that, an added
+                    // event lies over its lesson, which shows as a strip on its left.
+                    const stack = compact && over;
+                    const [left, width] = [`${(col / cols) * 100}%`, `${100 / cols}%`];
+                    const [phoneLeft, phoneWidth] = stack ? (col === 0 ? ["0%", "100%"] : ["24%", "76%"]) : [left, width];
                     return (
                       <div
                         key={e.id}
-                        className="absolute p-px"
-                        style={{ top, height: h, left: `${(col / cols) * 100}%`, width: `${100 / cols}%` }}
+                        className="absolute left-(--pl) w-(--pw) p-px md:left-(--l) md:w-(--w)"
+                        style={{ top, height: h, "--l": left, "--w": width, "--pl": phoneLeft, "--pw": phoneWidth } as React.CSSProperties}
                       >
                         <EventBlock
                           e={e}
@@ -358,6 +380,8 @@ export function TimeGrid({
                           ask={needsOutcome(e)}
                           minutes={minutes}
                           tasks={c.placed.byEvent.get(e.id)}
+                          over={stack}
+                          covered={compact && covered}
                         />
                       </div>
                     );

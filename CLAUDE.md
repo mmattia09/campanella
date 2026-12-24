@@ -76,7 +76,13 @@ pnpm check        # all of the above, run before every push
   the side drawer when reached from inside the app: `@drawer/(.)…` re-exports
   the page, `DrawerShell` (`src/components/drawer.tsx`) shows it. Loaded
   directly they are full pages. Code that finishes on such a page leaves with
-  `useLeave()` (closes the drawer, or navigates on a full page).
+  `useLeave()` (closes the drawer, or navigates on a full page); a form that
+  becomes what it created goes there with `useReplace()` and tells `exec` so
+  (`replaced: true`), so "Indietro" skips the form and a failed save finds it.
+  While the drawer is open the page under it is `inert`.
+- Forms end with `FormBar` (the button says what is `missing`) and keep unsent
+  text with `useKeptDraft`/`useKeepTyped`. Messages with no place of their own go
+  through `toast()`/`toastError()` (`toast.tsx`), which can offer an undo.
 - `scripts/fake-calendar.mjs` + `GOOGLE_API_ROOT`: a fake Calendar API with
   made-up data for local testing (see README → Development); `WRITE_DELAY_MS`
   and `POST /fake/fail-next` try slow and failing saves.

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getColors, getSchedule, setCalendar, setColors, setSchedule } from "@/lib/config";
 import { GOOGLE_COLORS } from "@/lib/colors";
 import { eventsOnDay, eventsVersion, forgetEvents, listCalendars, listEvents, createEvent, deleteEvent, patchEvent, syncEvents, updateMeta, readEvent } from "@/lib/events";
-import { describeCut, isHomeworkBlock, lessonCuts, lowerFirst, replacesLessons, type CalEvent } from "@/lib/event-model";
+import { canEditEvent, describeCut, isHomeworkBlock, lessonCuts, lowerFirst, replacesLessons, type CalEvent } from "@/lib/event-model";
 import { deleteTokens } from "@/lib/google";
 import { deleteInboxItem as dbDeleteInbox, inboxById, inboxByToken, markOrganized, unmarkOrganized, updateInboxFields } from "@/lib/inbox";
 import { toFailure, type Failure } from "@/lib/load";
@@ -181,7 +181,48 @@ export async function quickAdd(
   });
 }
 
+const EditEventSchema = QuickAddSchema.pick({ title: true, subject: true, notes: true }).extend({ slot: SlotSchema.optional() });
+
+/**
+ * Change a test, substitution or event. `notes` and `slot` only when they
+ * changed: rewriting them would drop a description's formatting or the end of
+ * an event of several days. Moved to another time, the event keeps where it
+ * was and is asked about again ("è successo?") once the new one passes.
+ */
+export async function editEvent(eventId: string, input: z.infer<typeof EditEventSchema>): Promise<ActionResult> {
+  return run(async () => {
+    await authorize();
+    const data = EditEventSchema.parse(input);
+    const ev = await readEvent(eventId);
+    if (!canEditEvent(ev)) throw new Error("Questo evento si può modificare solo da Google Calendar.");
+    const slot = data.slot && resolveSlot(data.slot);
+    const at = new Date().toISOString();
+    await patchEvent(
+      eventId,
+      {
+        title: data.title === ev.title ? undefined : lowerFirst(data.title),
+        text: data.notes?.trim(),
+        ...(slot && { date: slot.date, start: slot.start, end: slot.end }),
+      },
+      (m) => ({
+        ...m,
+        kind: m.kind ?? kindOf(ev),
+        subject: data.subject || undefined,
+        ...(slot && { periods: slot.periods, outcome: undefined, moves: [...(m.moves ?? []), moveOf(ev, slot, at)] }),
+      }),
+    );
+    return null;
+  });
+}
+
 /* --------------------------------------------------------------- outcome */
+
+/** What is remembered of an event's previous time. */
+const moveOf = (ev: CalEvent, slot: { date: string; start?: string }, at: string) => ({
+  from: ev.allDay ? ev.date : ev.startISO,
+  to: slot.start ? `${slot.date}T${slot.start}` : slot.date,
+  at,
+});
 
 const kindOf = (ev: CalEvent) => (ev.kind === "verifica" || ev.kind === "supplenza" ? ev.kind : "evento");
 
@@ -257,7 +298,7 @@ export async function setOutcome(
       periods: slot.periods,
       // A moved event is pending again: the outcome is asked once the new date passes.
       outcome: undefined,
-      moves: [...(m.moves ?? []), { from: ev.allDay ? ev.date : ev.startISO, to: slot.start ? `${slot.date}T${slot.start}` : slot.date, at }],
+      moves: [...(m.moves ?? []), moveOf(ev, slot, at)],
     }));
     return { deleted: false };
   });

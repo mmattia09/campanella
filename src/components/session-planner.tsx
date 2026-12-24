@@ -15,6 +15,8 @@ type Choice = { kind: "time"; start: number } | { kind: "block"; id: string };
 const DURATIONS = [0.5, 1, 1.5, 2];
 /** Latest a session may end. */
 const DAY_END = 22 * 60;
+/** Sessions at least this long have room for their start on the strip. */
+const LABEL_MINUTES = 60;
 
 /**
  * Plan a session in three steps: the day (up to the deadline), how long, and
@@ -24,9 +26,9 @@ const DAY_END = 22 * 60;
 export function SessionPlanner({ task, schedule, token }: { task: TaskProgress; schedule: Schedule; token?: string }) {
   const { pending, error, reconnect, exec } = useAction();
   const today = todayRome();
-  // Up to the day before the deadline (a week ahead once it is past), at least three days.
+  // Up to the day before the deadline; a week ahead once that has come.
   const lastDay = task.dueDate > today ? addDays(task.dueDate, -1) : addDays(today, 6);
-  const span = Math.min(14, Math.max(3, diffDays(today, lastDay) + 1));
+  const span = Math.min(14, diffDays(today, lastDay) + 1);
   const days = Array.from({ length: span }, (_, i) => addDays(today, i));
   const [date, setDate] = useState<DateStr>(days[0]);
   const [hours, setHours] = useState(() => Math.min(2, Math.max(0.5, Math.round(task.remaining * 4) / 4)));
@@ -97,7 +99,7 @@ export function SessionPlanner({ task, schedule, token }: { task: TaskProgress; 
             );
           })}
           {task.dueDate > today && (
-            <div className="flex w-12 shrink-0 flex-col items-center rounded-xl border border-dashed border-danger/50 py-1.5 text-danger" title="Giorno di consegna">
+            <div className="flex shrink-0 flex-col items-center rounded-xl border border-dashed border-danger/50 px-2 py-1.5 text-danger" title="Giorno di consegna">
               <span className="text-[10px] font-semibold uppercase">consegna</span>
               <span className="text-lg font-bold leading-tight tabular-nums">{Number(task.dueDate.slice(8))}</span>
             </div>
@@ -142,7 +144,7 @@ export function SessionPlanner({ task, schedule, token }: { task: TaskProgress; 
           {exit != null && exit > from && (
             <span className="pointer-events-none absolute inset-y-0 left-0 bg-school" style={{ width: pct(exit) }} title="Scuola" />
           )}
-          {timed.map((e) => (
+          {timed.filter((e) => toMinutes(e.end!) > from).map((e) => (
             <span
               key={e.id}
               title={`${e.title} · ${e.start}–${e.end}`}
@@ -163,7 +165,8 @@ export function SessionPlanner({ task, schedule, token }: { task: TaskProgress; 
                   : { left: pct(start!), width: `calc(${pct(start! + minutes)} - ${pct(start!)})` }
               }
             >
-              {block ? block.start : fromMinutes(start!)}
+              {/* A short session is too narrow for its time, which the button below says anyway. */}
+              {minutes >= LABEL_MINUTES && (block ? block.start : fromMinutes(start!))}
             </span>
           )}
         </div>

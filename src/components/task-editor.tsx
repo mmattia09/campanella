@@ -18,8 +18,12 @@ import { colorHex } from "@/lib/colors";
 import type { TaskProgress } from "@/lib/event-model";
 import { addDays, formatDateShort, formatHours, relativeDay, todayRome, WEEKDAYS_SHORT, weekdayOf, type DateStr } from "@/lib/time";
 import { SessionCheck } from "./event-actions";
-import { useLeave } from "./drawer";
+import { useLeave, useReplace } from "./drawer";
+import { FormBar, ResumedNote } from "./form-bar";
+import { DayPicker } from "./slot-picker";
+import { SubjectPicker } from "./subject-picker";
 import { useFailedDraft } from "./use-failed-draft";
+import { useKeepTyped, useKeptDraft } from "./use-kept-draft";
 import { useAction } from "./use-action";
 import { ErrorNote, Spinner } from "./ui";
 import { Progress } from "./task-row";
@@ -42,42 +46,35 @@ export function HoursStepper({ value, onChange, min = 0, max = 20 }: { value: nu
 }
 
 export function TaskFieldsForm({ value, onChange, subjects }: { value: TaskFields; onChange: (v: TaskFields) => void; subjects: string[] }) {
-  const today = todayRome();
-  const quick = [1, 2, 3, 4, 5, 6, 7].map((n) => addDays(today, n));
+  const [showNotes, setShowNotes] = useState(!!value.notes);
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <label className="block">
         <span className="label">Cosa c&apos;è da fare</span>
         <input className="input" value={value.title} onChange={(e) => onChange({ ...value, title: e.target.value })} placeholder="es. esercizi pag. 112 n. 4–9" autoCapitalize="none" />
       </label>
-      <label className="block">
+      <div>
         <span className="label">Materia</span>
-        <input className="input" list="materie-compiti" value={value.subject ?? ""} onChange={(e) => onChange({ ...value, subject: e.target.value })} placeholder="es. matematica" autoCapitalize="none" />
-        <datalist id="materie-compiti">
-          {subjects.map((s) => (
-            <option key={s} value={s} />
-          ))}
-        </datalist>
-      </label>
+        <SubjectPicker value={value.subject ?? ""} onChange={(subject) => onChange({ ...value, subject })} subjects={subjects} />
+      </div>
       <div>
         <span className="label">Scadenza</span>
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
-          {quick.map((d) => (
-            <button type="button" key={d} onClick={() => onChange({ ...value, due: d })} className={`chip shrink-0 ${value.due === d ? "chip-on" : ""}`}>
-              {d === addDays(today, 1) ? "Domani" : formatDateShort(d)}
-            </button>
-          ))}
-        </div>
-        <input type="date" className="input mt-2" value={value.due ?? ""} onChange={(e) => onChange({ ...value, due: e.target.value })} />
+        <DayPicker value={value.due || undefined} onChange={(due) => onChange({ ...value, due })} first={addDays(todayRome(), 1)} />
       </div>
       <div>
         <span className="label">Ore stimate</span>
         <HoursStepper value={value.hours} onChange={(hours) => onChange({ ...value, hours })} />
       </div>
-      <label className="block">
-        <span className="label">Note</span>
-        <textarea className="input min-h-16" value={value.notes ?? ""} onChange={(e) => onChange({ ...value, notes: e.target.value })} />
-      </label>
+      {showNotes ? (
+        <label className="block">
+          <span className="label">Note</span>
+          <textarea className="input min-h-16" value={value.notes ?? ""} onChange={(e) => onChange({ ...value, notes: e.target.value })} autoFocus={!value.notes} />
+        </label>
+      ) : (
+        <button type="button" className="text-sm font-medium text-accent hover:underline" onClick={() => setShowNotes(true)}>
+          + Aggiungi note
+        </button>
+      )}
     </div>
   );
 }
@@ -169,42 +166,74 @@ export function AnchorPicker({ value, onChange, due, token }: { value: Anchor; o
 /** What a task form keeps until its save reaches Google. */
 type TaskDraft = { fields: TaskFields; anchor: Anchor };
 
-export function NewTaskForm({
-  subjects,
-  anchorEvent,
-  initialDue,
-  initialSubject,
-}: {
+type NewTaskProps = {
   subjects: string[];
   anchorEvent?: { id: string; label: string };
+  initialTitle?: string;
   initialDue?: string;
   initialSubject?: string;
-}) {
-  const router = useRouter();
-  const { pending, error, reconnect, exec, setError } = useAction();
-  // Back after a save that didn't reach Google: as it was typed.
-  const draft = useFailedDraft<TaskDraft>();
-  const [failed, setFailed] = useState(draft?.message ?? null);
+};
+
+/** The form, started afresh by "Ricomincia". */
+export function NewTaskForm(props: NewTaskProps) {
+  const [round, setRound] = useState(0);
+  return <NewTask key={round} {...props} onReset={() => setRound(round + 1)} />;
+}
+
+/** What a task form says at its end: the task in a line, and what it still needs. */
+function taskBar(fields: TaskFields, anchor: Anchor) {
+  const missing = !fields.title.trim()
+    ? "Scrivi cosa c'è da fare"
+    : anchor.mode === "event" && !anchor.eventId
+      ? "Scegli l'evento"
+      : anchor.mode === "new" && !fields.due
+        ? "Scegli la scadenza"
+        : null;
+  const detail = [fields.due && `per ${relativeDay(fields.due)}`, fields.hours > 0 && formatHours(fields.hours)].filter(Boolean).join(" · ");
+  return { title: fields.title.trim() || "Senza titolo", detail, missing };
+}
+
+function NewTask({ subjects, anchorEvent, initialTitle, initialDue, initialSubject, onReset }: NewTaskProps & { onReset: () => void }) {
+  const replace = useReplace();
+  const { pending, error, reconnect, exec } = useAction();
+  // Back after a save that didn't reach Google, or after closing the form without saving: as it was typed.
+  const failedDraft = useFailedDraft<TaskDraft>();
+  const { kept, keep } = useKeptDraft<TaskDraft>();
+  const draft = failedDraft?.data ?? kept;
+  const [resumed, setResumed] = useState(!failedDraft && !!kept);
+  const [failed, setFailed] = useState(failedDraft?.message ?? null);
   const [fields, setFields] = useState<TaskFields>(
-    draft?.data.fields ?? { title: "", subject: initialSubject ?? "", due: initialDue ?? addDays(todayRome(), 1), hours: 1, notes: "" },
+    draft?.fields ?? { title: initialTitle ?? "", subject: initialSubject ?? "", due: initialDue ?? addDays(todayRome(), 1), hours: 1, notes: "" },
   );
   const [anchor, setAnchor] = useState<Anchor>(
-    draft?.data.anchor ?? (anchorEvent ? { mode: "event", eventId: anchorEvent.id, label: anchorEvent.label } : { mode: "new" }),
+    draft?.anchor ?? (anchorEvent ? { mode: "event", eventId: anchorEvent.id, label: anchorEvent.label } : { mode: "new" }),
   );
+  useKeepTyped<TaskDraft>(keep, { fields, anchor }, fields.title.trim() !== (initialTitle ?? "") || !!fields.notes?.trim());
 
   function save(e: React.FormEvent) {
     e.preventDefault();
-    if (anchor.mode === "event" && !anchor.eventId) return setError("Scegli l'evento a cui agganciare il compito.");
     setFailed(null);
     exec(
       () => newTask(fields, anchor.mode === "event" ? anchor.eventId : undefined),
-      (r) => router.push(`/compiti/${encodeURIComponent(r.taskId)}`),
-      { draft: { fields, anchor } satisfies TaskDraft },
+      (r) => {
+        keep(null);
+        replace(`/compiti/${encodeURIComponent(r.taskId)}`);
+      },
+      { draft: { fields, anchor } satisfies TaskDraft, replaced: true },
     );
   }
 
   return (
     <form onSubmit={save} className="space-y-4">
+      {resumed && (
+        <ResumedNote
+          onReset={() => {
+            keep(null);
+            setResumed(false);
+            onReset();
+          }}
+        />
+      )}
       <div className="card p-4">
         <TaskFieldsForm value={fields} onChange={setFields} subjects={subjects} />
       </div>
@@ -221,10 +250,7 @@ export function NewTaskForm({
           <AnchorPicker value={anchor} onChange={setAnchor} due={fields.due} />
         )}
       </div>
-      <ErrorNote error={error ?? failed} reconnect={reconnect} />
-      <button className="btn-primary w-full py-3.5 text-base" disabled={pending}>
-        {pending && <Spinner />} Crea compito
-      </button>
+      <FormBar {...taskBar(fields, anchor)} label="Crea compito" pending={pending} error={error ?? failed} reconnect={reconnect} />
     </form>
   );
 }
@@ -233,22 +259,28 @@ export function NewTaskForm({
 
 export function OrganizeForm({ token, inboxId, initial, subjects }: { token?: string; inboxId?: string; initial: TaskFields; subjects: string[] }) {
   const router = useRouter();
-  const { pending, error, reconnect, exec, setError } = useAction();
-  const draft = useFailedDraft<TaskDraft>();
-  const [failed, setFailed] = useState(draft?.message ?? null);
-  const [fields, setFields] = useState<TaskFields>(draft?.data.fields ?? initial);
-  const [anchor, setAnchor] = useState<Anchor>(draft?.data.anchor ?? { mode: "new" });
+  const replace = useReplace();
+  const { pending, error, reconnect, exec } = useAction();
+  const failedDraft = useFailedDraft<TaskDraft>();
+  const { kept, keep } = useKeptDraft<TaskDraft>();
+  const draft = failedDraft?.data ?? kept;
+  const [failed, setFailed] = useState(failedDraft?.message ?? null);
+  const [fields, setFields] = useState<TaskFields>(draft?.fields ?? initial);
+  const [anchor, setAnchor] = useState<Anchor>(draft?.anchor ?? { mode: "new" });
+  useKeepTyped<TaskDraft>(keep, { fields, anchor }, JSON.stringify(fields) !== JSON.stringify(initial));
 
   function save(e: React.FormEvent) {
     e.preventDefault();
-    if (anchor.mode === "new" && !fields.due) return setError("Scegli una scadenza o aggancialo a un evento.");
-    if (anchor.mode === "event" && !anchor.eventId) return setError("Scegli l'evento a cui agganciare il compito.");
     setFailed(null);
     exec(
       () => organizeInbox({ token, id: inboxId }, fields, anchor.mode === "event" ? anchor.eventId : undefined),
       // The organise link stays valid: it turns into the task page for planning.
-      (r) => (token ? router.refresh() : router.push(`/compiti/${encodeURIComponent(r.taskId)}`)),
-      { draft: { fields, anchor } satisfies TaskDraft },
+      (r) => {
+        keep(null);
+        if (token) router.refresh();
+        else replace(`/compiti/${encodeURIComponent(r.taskId)}`);
+      },
+      { draft: { fields, anchor } satisfies TaskDraft, replaced: true },
     );
   }
 
@@ -261,10 +293,7 @@ export function OrganizeForm({ token, inboxId, initial, subjects }: { token?: st
         <span className="label">Dove lo segno</span>
         <AnchorPicker value={anchor} onChange={setAnchor} due={fields.due} token={token} />
       </div>
-      <ErrorNote error={error ?? failed} reconnect={reconnect} />
-      <button className="btn-primary w-full py-3.5 text-base" disabled={pending}>
-        {pending && <Spinner />} Salva nel calendario
-      </button>
+      <FormBar {...taskBar(fields, anchor)} label="Salva nel calendario" pending={pending} error={error ?? failed} reconnect={reconnect} />
     </form>
   );
 }
@@ -274,7 +303,7 @@ export function OrganizeForm({ token, inboxId, initial, subjects }: { token?: st
 export function SessionList({ task, token }: { task: TaskProgress; token?: string }) {
   const today = todayRome();
   const { pending, exec, error } = useAction();
-  if (task.sessions.length === 0) return <p className="px-4 py-4 text-sm text-muted">Nessuna sessione ancora: pianificane una qui sotto.</p>;
+  if (task.sessions.length === 0) return <p className="px-4 py-4 text-sm text-muted">Nessuna sessione ancora: pianifica la prima.</p>;
   return (
     <>
       {task.sessions.map((s) => {
@@ -328,7 +357,7 @@ export function TaskControls({ task, subjects, token }: { task: TaskProgress; su
           <button className="btn-secondary" onClick={() => setEditing(false)}>
             Annulla
           </button>
-          <button className="btn-primary" disabled={pending} onClick={() => exec(() => editTask(task.eventId, task.id, fields, token), () => setEditing(false))}>
+          <button className="btn-primary" disabled={pending || !fields.title.trim()} onClick={() => exec(() => editTask(task.eventId, task.id, fields, token), () => setEditing(false))}>
             {pending && <Spinner />} Salva
           </button>
         </div>
@@ -348,7 +377,7 @@ export function TaskControls({ task, subjects, token }: { task: TaskProgress; su
               {task.complete ? "completato" : task.remaining > 0 ? `${formatHours(task.remaining)} da pianificare` : "tutto pianificato"}
             </span>
           </div>
-          <Progress value={task.doneHours} max={task.hours} />
+          <Progress value={task.doneHours} planned={task.planned} max={task.hours} />
         </div>
       )}
       <div className={`flex gap-2 p-2 ${task.hours > 0 ? "border-t border-border" : ""}`}>

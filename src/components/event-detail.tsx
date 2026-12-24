@@ -1,15 +1,16 @@
 /* Server component: rendered by the event page and by the drawer slot. */
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BookOpenCheck, CalendarPlus, ExternalLink, ListPlus, Mic, MoveRight, UserRoundCog } from "lucide-react";
+import { BookOpenCheck, CalendarPlus, ExternalLink, ListPlus, Mic, MoveRight, NotebookPen, UserRoundCog } from "lucide-react";
 import { ChangeOutcomeButton, DeleteEventButton, SessionCheck } from "./event-actions";
+import { EventEditor } from "./event-editor";
 import { GoogleProblem } from "./google-problem";
 import { OutcomePrompt, ReplaceLessonsButton } from "./outcome-prompt";
 import { eventColor } from "@/lib/colors";
 import { TaskRow } from "./task-row";
 import { Dot, ErrorNote, SubjectTag } from "./ui";
 import { getCalendar, getSchedule } from "@/lib/config";
-import { describeCut, eventSubject, isOral, lessonCuts, needsOutcome, placeTasks, replacesLessons, type EventKind } from "@/lib/event-model";
+import { canEditEvent, describeCut, eventSubject, isOral, lessonCuts, needsOutcome, placeTasks, replacesLessons, subjectsFrom, type EventKind } from "@/lib/event-model";
 import { eventsOnDay, getEvent, listEvents } from "@/lib/events";
 import { load } from "@/lib/load";
 import { loadTasks } from "@/lib/tasks";
@@ -57,6 +58,9 @@ export async function EventDetail({ id }: { id: string }) {
   // Written on it but outside the loaded window: listed without progress.
   const unloaded = (e.meta?.tasks ?? []).filter((t) => !tasks.some((x) => x.id === t.id));
   const today = todayRome();
+  const subjects = canEditEvent(e) ? await listEvents(addDays(today, -21), addDays(today, 7)).then(subjectsFrom).catch(() => []) : [];
+  // Studying for a test still ahead is a task like any other, due that day.
+  const study = e.kind === "verifica" && e.date > today && tasks.length === 0 && unloaded.length === 0;
 
   // "Aggiungi in quest'ora": the same day and periods (or time), and the
   // lesson's subject, already filled in.
@@ -94,6 +98,16 @@ export async function EventDetail({ id }: { id: string }) {
           <p className="text-sm text-muted">{periods.length === 1 ? `${periods[0]}ª ora` : `Dalla ${periods[0]}ª alla ${periods.at(-1)}ª ora`}</p>
         )}
       </div>
+
+      {canEditEvent(e) && (
+        <EventEditor
+          key={`${e.date}${e.start}${e.end}`}
+          event={{ id: e.id, title: e.title, subject: e.meta?.subject ?? "", notes: e.text, date: e.date, start: e.start, end: e.end, periods }}
+          schedule={schedule}
+          subjects={subjects}
+          withSubject={e.kind !== "evento"}
+        />
+      )}
 
       {e.broken && <ErrorNote error="Il blocco dati di Campanella in questo evento non è leggibile: correggilo o cancellalo dalla descrizione su Google Calendar." />}
 
@@ -185,8 +199,8 @@ export async function EventDetail({ id }: { id: string }) {
       )}
 
       <div className="grid gap-2">
-        <Link href={`/compiti/nuovo?evento=${encodeURIComponent(e.id)}`} className="btn-secondary">
-          <ListPlus className="size-4" /> Aggiungi un compito per questo evento
+        <Link href={`/compiti/nuovo?evento=${encodeURIComponent(e.id)}${study ? "&studio=1" : ""}`} className="btn-secondary">
+          {study ? <NotebookPen className="size-4" /> : <ListPlus className="size-4" />} {study ? "Pianifica lo studio" : "Aggiungi un compito per questo evento"}
         </Link>
         {e.htmlLink && (
           <a href={e.htmlLink} target="_blank" rel="noreferrer" className="btn-secondary">

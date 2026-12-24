@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classify, cleanTitle, collectTasks, layoutDay, describeCut, lessonCuts, lowerFirst, needsOutcome, placeTasks, freeStarts, isOral, tasksByDay, type TaskProgress, onDay, type CalEvent } from "../event-model";
+import { canEditEvent, classify, cleanTitle, collectTasks, layoutDay, describeCut, describeHours, lessonCuts, lowerFirst, needsOutcome, placeTasks, freeStarts, isOral, studyTitle, tasksByDay, type TaskProgress, onDay, type CalEvent } from "../event-model";
 import { inferSchedule, periodsCovered, defaultSchedule } from "../schedule";
 
 function ev(p: Partial<CalEvent> & { id: string }): CalEvent {
@@ -38,7 +38,21 @@ describe("layoutDay", () => {
     expect(by.mate).toMatchObject({ col: 0, cols: 2 });
     expect(by.test).toMatchObject({ col: 1, cols: 2 });
     expect(by.storia).toMatchObject({ col: 0, cols: 2 });
-    expect(by.dopo).toMatchObject({ col: 0, cols: 1 });
+    expect(by.dopo).toMatchObject({ col: 0, cols: 1, over: false });
+    // Drawn over both lessons in a narrow column, the test starts where each does.
+    expect(by.test.over).toBe(true);
+    expect([by.mate.covered, by.storia.covered]).toEqual([true, true]);
+  });
+
+  it("leaves the title of a lesson in view when what overlaps it starts later", () => {
+    const placed = layoutDay([
+      ev({ id: "mate", kind: "lezione", startMin: 480, endMin: 600 }),
+      ev({ id: "test", kind: "verifica", startMin: 540, endMin: 600 }),
+    ]);
+    expect(placed.find((p) => p.event.id === "mate")).toMatchObject({ over: true, covered: false });
+    // Two added events side by side are not a lesson and what covers it.
+    const two = layoutDay([ev({ id: "a", kind: "evento" }), ev({ id: "b", kind: "evento" })]);
+    expect(two.every((p) => !p.over && !p.covered)).toBe(true);
   });
 });
 
@@ -295,5 +309,34 @@ describe("isOral", () => {
     // Added as a written test: its title doesn't change that.
     expect(oral({ title: "verifica e interrogazioni", meta: { v: 1, kind: "verifica", oral: false } })).toBe(false);
     expect(oral({ title: "interrogazione", kind: "evento" })).toBe(false);
+  });
+});
+
+describe("canEditEvent", () => {
+  it("takes tests, substitutions and events, not a series, tasks or a broken block", () => {
+    expect(canEditEvent(ev({ id: "x", kind: "verifica" }))).toBe(true);
+    expect(canEditEvent(ev({ id: "x", kind: "evento" }))).toBe(true);
+    expect(canEditEvent(ev({ id: "x", kind: "verifica", recurring: true }))).toBe(false);
+    expect(canEditEvent(ev({ id: "x", kind: "verifica", broken: true }))).toBe(false);
+    expect(canEditEvent(ev({ id: "x", kind: "lezione" }))).toBe(false);
+    expect(canEditEvent(ev({ id: "x", kind: "compito" }))).toBe(false);
+  });
+});
+
+describe("studyTitle", () => {
+  it("names the test by its title, or by its subject when the title is something else", () => {
+    const of = (title: string, subject?: string, oral?: boolean) => studyTitle(ev({ id: "x", kind: "verifica", title, meta: { v: 1, kind: "verifica", subject, oral } }));
+    expect(of("Verifica di fisica", "fisica")).toBe("studiare per la verifica di fisica");
+    expect(of("interrogazione di storia", "storia")).toBe("studiare per l'interrogazione di storia");
+    expect(of("test sulle forze", "fisica")).toBe("studiare per la verifica di fisica");
+    expect(of("orale", undefined, true)).toBe("studiare per l'interrogazione");
+  });
+});
+
+describe("describeHours", () => {
+  it("says what is done and what is left to plan", () => {
+    expect(describeHours({ hours: 2, doneHours: 0, planned: 0, remaining: 2 })).toBe("2 h · da pianificare");
+    expect(describeHours({ hours: 2, doneHours: 0, planned: 1, remaining: 1 })).toBe("2 h · 1 h da pianificare");
+    expect(describeHours({ hours: 2, doneHours: 0.5, planned: 2, remaining: 0 })).toBe("30 min di 2 h fatti · tutto pianificato");
   });
 });

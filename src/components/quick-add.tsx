@@ -8,10 +8,13 @@ import { dayOf, type Schedule } from "@/lib/schedule";
 import { weekdayOf } from "@/lib/time";
 import { OutcomePrompt } from "./outcome-prompt";
 import { SlotPicker, describeSlot, initialSlot, slotToInput, type SlotState } from "./slot-picker";
-import { useDrawer, useLeave } from "./drawer";
+import { useLeave } from "./drawer";
+import { FormBar, ResumedNote } from "./form-bar";
+import { SubjectPicker } from "./subject-picker";
 import { useAction } from "./use-action";
 import { useFailedDraft } from "./use-failed-draft";
-import { ErrorNote, Spinner, StepTitle, SubjectTag } from "./ui";
+import { useKeepTyped, useKeptDraft } from "./use-kept-draft";
+import { StepTitle } from "./ui";
 
 export type AddKind = "verifica" | "interrogazione" | "evento" | "supplenza";
 
@@ -30,17 +33,7 @@ const KINDS = [
 
 type Draft = { kind: AddKind; title: string; subject: string; notes: string; slot: SlotState };
 
-export function QuickAdd({
-  schedule,
-  colors,
-  subjects,
-  initialDate,
-  initialPeriod,
-  initialPeriodTo,
-  initialTime,
-  initialSubject,
-  initialKind,
-}: {
+type Props = {
   schedule: Schedule;
   colors: ColorRoles;
   subjects: string[];
@@ -50,11 +43,33 @@ export function QuickAdd({
   initialTime?: { start: string; end: string };
   initialSubject?: string;
   initialKind: AddKind;
-}) {
+};
+
+/** The form, started afresh by "Ricomincia". */
+export function QuickAdd(props: Props) {
+  const [round, setRound] = useState(0);
+  return <QuickAddForm key={round} {...props} onReset={() => setRound(round + 1)} />;
+}
+
+function QuickAddForm({
+  schedule,
+  colors,
+  subjects,
+  initialDate,
+  initialPeriod,
+  initialPeriodTo,
+  initialTime,
+  initialSubject,
+  initialKind,
+  onReset,
+}: Props & { onReset: () => void }) {
   const leave = useLeave();
   const { pending, error, reconnect, exec, setError } = useAction();
   // Back after a save that didn't reach Google: as it was typed.
-  const draft = useFailedDraft<Draft>();
+  const failedDraft = useFailedDraft<Draft>();
+  // Or back after closing the form without saving.
+  const { kept, keep } = useKeptDraft<Draft>();
+  const draft = failedDraft ?? (kept && { data: kept, message: null });
   const [kind, setKind] = useState(draft?.data.kind ?? initialKind);
   const [title, setTitle] = useState(draft?.data.title ?? "");
   const [subject, setSubject] = useState(draft?.data.subject ?? initialSubject ?? "");
@@ -68,7 +83,8 @@ export function QuickAdd({
     return s;
   });
   const [showNotes, setShowNotes] = useState(!!notes);
-  const inDrawer = !!useDrawer();
+  const [resumed, setResumed] = useState(!failedDraft && !!kept);
+  useKeepTyped<Draft>(keep, { kind, title, subject, notes, slot }, !!(title.trim() || notes.trim() || subject.trim() !== (initialSubject ?? "").trim()));
   const [askPast, setAskPast] = useState<{ id: string; title: string; replaces: string[]; removable: boolean } | null>(null);
 
   if (askPast) {
@@ -99,6 +115,7 @@ export function QuickAdd({
     exec(
       () => quickAdd({ kind, title: effectiveTitle, subject: subject.trim() || undefined, notes, slot: input }),
       (r) => {
+        keep(null);
         if (r.past) setAskPast({ id: r.id, title: effectiveTitle, replaces: r.replaces, removable: r.removable });
         else leave(`/calendario?vista=giorno&data=${slot.date}`);
       },
@@ -108,11 +125,22 @@ export function QuickAdd({
 
   const color = GOOGLE_COLORS[colors[kind === "interrogazione" ? "verifica" : kind]]?.hex ?? "#888";
   const typedTitle = title.trim() || defaultTitle(kind, subject.trim());
-  const ready = !!slotToInput(slot) && !!typedTitle;
+  const missing = !typedTitle ? (kind === "evento" ? "Scrivi un titolo" : "Scegli la materia") : !slotToInput(slot) ? "Scegli l'ora" : null;
 
   return (
     // One column in the drawer; two (what | when) on a wide page. Decided by the room it has.
     <form data-wide onSubmit={submit} className="@container">
+      {resumed && (
+        <div className="mb-4">
+          <ResumedNote
+            onReset={() => {
+              keep(null);
+              setResumed(false);
+              onReset();
+            }}
+          />
+        </div>
+      )}
       <div className="space-y-5 @3xl:grid @3xl:grid-cols-2 @3xl:grid-rows-[auto_1fr] @3xl:items-start @3xl:gap-6 @3xl:space-y-0">
         <div className="space-y-5 @3xl:row-span-2">
           <section>
@@ -143,36 +171,7 @@ export function QuickAdd({
           <section>
             <StepTitle n={2}>{kind === "evento" ? "Titolo" : "Materia e titolo"}</StepTitle>
             <div className="card space-y-3 p-4">
-              {kind !== "evento" && (
-                <div>
-                  {subjects.length > 0 && (
-                    <div className="mb-3 flex flex-wrap gap-2">
-                      {subjects.map((s) => {
-                        const on = s.toLowerCase() === subject.trim().toLowerCase();
-                        return (
-                          <button
-                            type="button"
-                            key={s}
-                            onClick={() => setSubject(on ? "" : s)}
-                            aria-pressed={on}
-                            className={`flex max-w-full rounded-md transition active:scale-95 ${on ? "ring-2 ring-accent ring-offset-1 ring-offset-surface" : "opacity-80 hover:opacity-100"}`}
-                          >
-                            <SubjectTag subject={s} />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  <input
-                    className="input"
-                    value={subject}
-                    onChange={(e) => setSubject(e.target.value)}
-                    placeholder={subjects.length ? "o scrivi un'altra materia" : "Materia, es. matematica"}
-                    aria-label="Materia"
-                    autoCapitalize="none"
-                  />
-                </div>
-              )}
+              {kind !== "evento" && <SubjectPicker value={subject} onChange={setSubject} subjects={subjects} />}
               <label className="block">
                 <span className="label">Titolo{kind !== "evento" ? " (facoltativo)" : ""}</span>
                 <input
@@ -205,24 +204,17 @@ export function QuickAdd({
           </div>
         </section>
 
-        {/* In the drawer the bar stays at the very bottom, whatever the step in view: data-drawer-bar
-            takes away the drawer's bottom padding, where the form would show through under it. */}
-        <div
-          data-drawer-bar={inDrawer || undefined}
-          className={`space-y-3 @3xl:col-start-2 ${inDrawer ? "sticky bottom-0 z-10 -mx-4 border-t border-border bg-bg px-4 pb-2 pt-3" : ""}`}
-        >
-          <ErrorNote error={error ?? failed} reconnect={reconnect} />
-          <div className="flex items-start gap-2 px-1 text-sm" aria-live="polite">
-            <span className="mt-[5px] size-2.5 shrink-0 rounded-full" style={{ background: color }} />
-            <div className="min-w-0">
-              <p className="truncate font-semibold">{typedTitle || "Senza titolo"}</p>
-              <p className="text-muted">{describeSlot(schedule, slot)}</p>
-            </div>
-          </div>
-          <button type="submit" className="btn-primary w-full py-3.5 text-base" disabled={pending || !ready}>
-            {pending && <Spinner />} Aggiungi al calendario
-          </button>
-        </div>
+        <FormBar
+          className="@3xl:col-start-2"
+          color={color}
+          title={typedTitle || "Senza titolo"}
+          detail={describeSlot(schedule, slot)}
+          label="Aggiungi al calendario"
+          missing={missing}
+          pending={pending}
+          error={error ?? failed}
+          reconnect={reconnect}
+        />
       </div>
     </form>
   );

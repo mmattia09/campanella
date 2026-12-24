@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { ChevronRight, Inbox } from "lucide-react";
+import { Check, ChevronRight, Inbox, NotebookPen } from "lucide-react";
 import { GoogleProblem } from "@/components/google-problem";
-import { IgnoreAllButton, OutcomePrompt } from "@/components/outcome-prompt";
+import { IgnoreAllButton, PendingOutcomes } from "@/components/outcome-prompt";
 import { TaskRow } from "@/components/task-row";
 import { TimeGrid } from "@/components/timeline";
 import { eventColor } from "@/lib/colors";
-import { Dot, Empty, PageHeader } from "@/components/ui";
+import { Dot, Empty, PageHeader, SubjectTag } from "@/components/ui";
 import { getCalendar, getSchedule } from "@/lib/config";
 import { describeCut, lessonCuts, needsOutcome, replacesLessons } from "@/lib/event-model";
 import { eventsOnDay, listEvents } from "@/lib/events";
@@ -13,7 +13,7 @@ import { countInbox } from "@/lib/inbox";
 import { load } from "@/lib/load";
 import { dayOf } from "@/lib/schedule";
 import { loadTasks } from "@/lib/tasks";
-import { addDays, formatDateLong, formatDateShort, relativeDay, todayRome, WEEKDAYS, weekdayOf } from "@/lib/time";
+import { addDays, daysAway, formatDateLong, formatDateShort, relativeDay, todayRome, WEEKDAYS, weekdayOf } from "@/lib/time";
 
 export const metadata = { title: "Oggi" };
 
@@ -90,20 +90,17 @@ export default async function TodayPage() {
               </span>
             )}
           </div>
-          <div className="card divide-y divide-border">
-            {pending.map((e) => (
-              <div key={e.id} className="p-4">
-                <OutcomePrompt
-                  eventId={e.id}
-                  title={e.title}
-                  when={`${relativeDay(e.date, today)}${e.start ? ` · ${e.start}–${e.end}` : ""}`}
-                  schedule={schedule}
-                  replaces={lessonCuts(e, eventsOnDay(events, e.date)).map(describeCut)}
-                  removable={replacesLessons(e)}
-                />
-              </div>
-            ))}
-          </div>
+          <PendingOutcomes
+            schedule={schedule}
+            items={pending.map((e) => ({
+              id: e.id,
+              title: e.title,
+              when: `${relativeDay(e.date, today)}${e.start ? ` · ${e.start}–${e.end}` : ""}`,
+              color: eventColor(e, calColor),
+              replaces: lessonCuts(e, eventsOnDay(events, e.date)).map(describeCut),
+              removable: replacesLessons(e),
+            }))}
+          />
         </section>
       )}
 
@@ -124,13 +121,35 @@ export default async function TodayPage() {
         <section className="order-3">
           <h2 className="section-title">Prossime verifiche</h2>
           <div className="card divide-y divide-border">
-            {upcomingTests.map((e) => (
-              <Link key={e.id} href={`/evento/${encodeURIComponent(e.id)}`} className="flex items-center gap-3 px-4 py-3 active:bg-surface-2 hover:bg-surface-2">
-                <Dot color={eventColor(e, calColor)} />
-                <span className="min-w-0 flex-1 truncate font-medium">{e.title}</span>
-                <span className="shrink-0 text-sm text-muted">{relativeDay(e.date, today) === formatDateShort(e.date) ? formatDateShort(e.date) : relativeDay(e.date, today)}</span>
-              </Link>
-            ))}
+            {upcomingTests.map((e) => {
+              // Studying is a task written on the test.
+              const study = tasks.find((t) => t.eventId === e.id);
+              return (
+                <div key={e.id} className="flex items-center gap-2 pr-3">
+                  <Link href={`/evento/${encodeURIComponent(e.id)}`} className="min-w-0 flex-1 space-y-1 py-3 pl-4 transition-colors active:bg-surface-2 hover:bg-surface-2">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Dot color={eventColor(e, calColor)} />
+                      <span className="min-w-0 truncate font-medium">{e.title}</span>
+                    </span>
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted">
+                      {e.meta?.subject && <SubjectTag subject={e.meta.subject} />}
+                      <span>
+                        <span className="font-medium text-text">{daysAway(e.date, today)}</span> · {formatDateShort(e.date)}
+                        {e.start ? `, ${e.start}` : ""}
+                      </span>
+                    </span>
+                  </Link>
+                  <Link
+                    href={study ? `/compiti/${encodeURIComponent(study.id)}` : `/compiti/nuovo?evento=${encodeURIComponent(e.id)}&studio=1`}
+                    className="btn-secondary shrink-0 px-3 py-2 text-sm"
+                    aria-label={study ? `Lo studio per ${e.title}` : `Pianifica lo studio per ${e.title}`}
+                  >
+                    {study?.complete ? <Check className="size-4 text-ok" /> : <NotebookPen className="size-4" />}
+                    {study ? "Studio" : "Pianifica"}
+                  </Link>
+                </div>
+              );
+            })}
           </div>
         </section>
       )}

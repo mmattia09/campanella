@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Check, EyeOff, MoveRight, Scissors, X } from "lucide-react";
+import { Check, ChevronDown, EyeOff, MoveRight, Scissors, X } from "lucide-react";
 import { ignoreOutcomes, replaceLessons, setOutcome } from "@/app/actions";
 import type { Schedule } from "@/lib/schedule";
 import { todayRome } from "@/lib/time";
 import { useLeave } from "./drawer";
 import { SlotPicker, initialSlot, slotToInput } from "./slot-picker";
+import { toastError } from "./toast";
 import { useAction } from "./use-action";
 import { ErrorNote, Spinner } from "./ui";
 
@@ -25,7 +26,7 @@ function confirmCuts(lessons: string[]): boolean {
 export function OutcomePrompt({
   eventId,
   title,
-  when,
+  heading = true,
   schedule,
   onDone,
   replaces = [],
@@ -34,7 +35,8 @@ export function OutcomePrompt({
 }: {
   eventId: string;
   title?: string;
-  when?: string;
+  /** Off where the title is already shown above. */
+  heading?: boolean;
   schedule: Schedule;
   onDone?: () => void;
   replaces?: string[];
@@ -67,12 +69,7 @@ export function OutcomePrompt({
 
   return (
     <div className="space-y-3">
-      {title && (
-        <div>
-          <p className="font-semibold">{title}</p>
-          {when && <p className="text-sm text-muted">{when}</p>}
-        </div>
-      )}
+      {heading && title && <p className="font-semibold">{title}</p>}
       <p className="text-sm">È successo?</p>
       <div className="grid grid-cols-3 gap-2">
         <button className="btn-secondary px-2" disabled={pending} onClick={() => answer("si")}>
@@ -124,6 +121,53 @@ export function OutcomePrompt({
   );
 }
 
+/** How many rows "Da confermare" shows before folding the rest. */
+const PENDING_ROWS = 3;
+
+export type PendingOutcome = { id: string; title: string; when: string; color: string; replaces: string[]; removable: boolean };
+
+/** "Da confermare" on Oggi: a line per event, which opens on its question. */
+export function PendingOutcomes({ items, schedule }: { items: PendingOutcome[]; schedule: Schedule }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
+  const shown = all ? items : items.slice(0, PENDING_ROWS);
+  return (
+    <div className="card divide-y divide-border overflow-hidden">
+      {shown.map((e) => {
+        const on = open === e.id;
+        return (
+          <div key={e.id}>
+            <button
+              type="button"
+              aria-expanded={on}
+              onClick={() => setOpen(on ? null : e.id)}
+              className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-surface-2 active:bg-surface-2"
+            >
+              <span className="size-2.5 shrink-0 rounded-full" style={{ background: e.color }} />
+              <span className="min-w-0 flex-1">
+                <span className={`block font-medium ${on ? "" : "truncate"}`}>{e.title}</span>
+                <span className="block text-[13px] text-muted">{e.when}</span>
+              </span>
+              <span className={`shrink-0 text-sm font-medium text-accent ${on ? "hidden" : ""}`}>È successo?</span>
+              <ChevronDown className={`size-4 shrink-0 text-muted transition-transform ${on ? "rotate-180" : ""}`} />
+            </button>
+            {on && (
+              <div className="animate-[rise_200ms_ease-out] px-4 pb-4 pt-1">
+                <OutcomePrompt eventId={e.id} title={e.title} heading={false} schedule={schedule} replaces={e.replaces} removable={e.removable} />
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {items.length > shown.length && (
+        <button type="button" onClick={() => setAll(true)} className="w-full px-4 py-2.5 text-sm font-medium text-accent hover:bg-surface-2 active:bg-surface-2">
+          {items.length - shown.length === 1 ? "Mostrane un altro" : `Mostra gli altri ${items.length - shown.length}`}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** On an event that took the place of lessons (an outing, a competition): free their time. */
 export function ReplaceLessonsButton({ eventId, lessons }: { eventId: string; lessons: string[] }) {
   const { pending, error, reconnect, exec } = useAction();
@@ -148,7 +192,7 @@ export function IgnoreAllButton({ eventIds }: { eventIds: string[] }) {
       disabled={pending}
       title={error ?? undefined}
       onClick={() => {
-        if (confirm(`Smetto di chiedere per ${eventIds.length === 1 ? "questo evento" : `questi ${eventIds.length} eventi`}? Non cancello niente.`)) exec(() => ignoreOutcomes(eventIds));
+        if (confirm(`Smetto di chiedere per ${eventIds.length === 1 ? "questo evento" : `questi ${eventIds.length} eventi`}? Non cancello niente.`)) exec(() => ignoreOutcomes(eventIds), undefined, { onFail: toastError });
       }}
     >
       {pending ? <Spinner className="inline size-3.5" /> : null} {error ? "Riprova" : "Ignora tutte"}

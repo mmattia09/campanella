@@ -42,7 +42,7 @@ export default async function TasksPage() {
   return (
     <div data-wide className="space-y-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8 lg:gap-y-2 lg:space-y-0">
       <div className="lg:col-span-2">
-        <PageHeader title="Compiti" subtitle={toPlan > 0 ? `${formatHours(toPlan)} ancora da assegnare` : open.length ? "Tutto pianificato" : undefined} action={action} />
+        <PageHeader title="Compiti" subtitle={toPlan > 0 ? `${formatHours(toPlan)} ancora da pianificare` : open.length ? "Tutto pianificato" : undefined} action={action} />
       </div>
       <section className="space-y-4">
         {open.length === 0 ? (

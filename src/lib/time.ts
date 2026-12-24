@@ -146,6 +146,13 @@ export function relativeDay(date: DateStr, today: DateStr = todayRome()): string
   return formatDateShort(date);
 }
 
+/** How far a day is: "oggi", "domani", "tra 4 giorni" ("ieri", "3 giorni fa"). */
+export function daysAway(date: DateStr, today: DateStr = todayRome()): string {
+  const d = diffDays(today, date);
+  if (Math.abs(d) <= 1) return relativeDay(date, today);
+  return d > 0 ? `tra ${d} giorni` : `${-d} giorni fa`;
+}
+
 /** "3ª" */
 export function ordinal(n: number): string {
   return `${n}ª`;

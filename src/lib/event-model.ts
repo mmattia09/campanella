@@ -3,7 +3,7 @@
  * (classification, overlap layout, task progress). Safe for client code.
  */
 import type { Allocation, Meta, Task } from "./meta";
-import { fromMinutes, toRome, type DateStr, type TimeStr } from "./time";
+import { formatHours, fromMinutes, toRome, type DateStr, type TimeStr } from "./time";
 
 export type EventKind = "lezione" | "pausa" | "verifica" | "evento" | "supplenza" | "sessione" | "compito" | "blocco" | "altro";
 
@@ -63,6 +63,19 @@ export function classify(e: Omit<CalEvent, "kind">): EventKind {
 /** An oral test: added as one, or a test called "interrogazione". */
 export function isOral(e: Pick<CalEvent, "kind" | "title" | "meta">): boolean {
   return e.kind === "verifica" && (e.meta?.oral ?? /\binterrogazion/i.test(e.title));
+}
+
+/** Can be changed from the app: tests, substitutions and events, not lessons (a series) nor what tasks write. */
+export function canEditEvent(e: Pick<CalEvent, "kind" | "recurring" | "broken">): boolean {
+  return (e.kind === "verifica" || e.kind === "evento" || e.kind === "supplenza") && !e.recurring && !e.broken;
+}
+
+/** The title of the task for studying for a test: "studiare per l'interrogazione di storia". */
+export function studyTitle(e: Pick<CalEvent, "kind" | "title" | "meta">): string {
+  const oral = isOral(e);
+  const name = oral ? "interrogazione" : "verifica";
+  const what = new RegExp(`^${name}\\b`, "i").test(e.title) ? lowerFirst(e.title) : `${name}${e.meta?.subject ? ` di ${e.meta.subject}` : ""}`;
+  return `studiare per ${oral ? "l'" : "la "}${what}`;
 }
 
 /** Can host homework sessions: a "compiti"/"studio" block or a session event. */
@@ -148,7 +161,15 @@ export function isPast(e: CalEvent, now: Date = new Date()): boolean {
   return new Date(e.endISO).getTime() <= now.getTime();
 }
 
-export type Placed = { event: CalEvent; col: number; cols: number };
+/**
+ * `over`: two columns, lessons on the left and what was added on the right.
+ * Where columns are too narrow to split (a phone's week) the added event is
+ * drawn over the lesson instead; `covered` then says that it hides its title.
+ */
+export type Placed = { event: CalEvent; col: number; cols: number; over: boolean; covered: boolean };
+
+/** A lesson shows its title in this many minutes, before an event drawn over it. */
+const TITLE_MINUTES = 25;
 
 /**
  * Side-by-side layout for overlapping timed events: each cluster of mutually
@@ -171,7 +192,12 @@ export function layoutDay(events: CalEvent[]): Placed[] {
   let clusterEnd = -1;
   const flush = () => {
     const cols = colEnds.length;
-    for (const c of cluster) out.push({ ...c, cols });
+    const over = cols === 2 && cluster.every((c) => (c.col === 0) === (c.event.kind === "lezione"));
+    for (const c of cluster) {
+      const covered =
+        over && c.col === 0 && cluster.some((o) => o.col === 1 && o.event.startMin < c.event.startMin + TITLE_MINUTES && o.event.endMin > c.event.startMin);
+      out.push({ ...c, cols, over, covered });
+    }
     cluster = [];
     colEnds = [];
   };
@@ -237,6 +263,13 @@ export function collectTasks(events: CalEvent[], now: Date = new Date()): TaskPr
       complete: !!t.done || (t.hours > 0 && doneHours >= t.hours),
     };
   });
+}
+
+/** A task's hours in a few words: "30 min di 2 h fatti · 1 h da pianificare". */
+export function describeHours(t: Pick<TaskProgress, "hours" | "doneHours" | "planned" | "remaining">): string {
+  const done = t.doneHours > 0 ? `${formatHours(t.doneHours)} di ${formatHours(t.hours)} fatti` : formatHours(t.hours);
+  if (t.remaining <= 0) return `${done} · tutto pianificato`;
+  return `${done} · ${t.planned > 0 ? `${formatHours(t.remaining)} ` : ""}da pianificare`;
 }
 
 /** Open tasks as an agenda: overdue first, then one group per due day. */

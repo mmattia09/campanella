@@ -2,12 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Check, Copy, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Copy, Plus, Sparkles, Trash2 } from "lucide-react";
 import { chooseCalendar, disconnectGoogle, proposeSchedule, saveColors, saveSchedule } from "@/app/actions";
 import { GOOGLE_COLORS, ROLE_LABELS, textOn, type ColorRoles } from "@/lib/colors";
-import { validateDay, type Schedule } from "@/lib/schedule";
+import { entryOf, exitOf, validateDay, type Schedule } from "@/lib/schedule";
 import { fromMinutes, toMinutes, WEEKDAYS } from "@/lib/time";
-import { useDrawer } from "./drawer";
+import { FormBar } from "./form-bar";
 import { useAction } from "./use-action";
 import { ErrorNote, Spinner } from "./ui";
 
@@ -48,7 +48,8 @@ export function ScheduleEditor({ initial, first }: { initial: Schedule; first?: 
   const proposal = useAction();
   const [s, setS] = useState<Schedule>(initial);
   const [saved, setSaved] = useState(false);
-  const drawer = useDrawer();
+  /** The day being changed: the others are a line each. */
+  const [open, setOpen] = useState<number | null>(null);
 
   const update = (i: number, fn: (d: Schedule[number]) => Schedule[number]) => {
     setSaved(false);
@@ -82,19 +83,44 @@ export function ScheduleEditor({ initial, first }: { initial: Schedule; first?: 
         <ErrorNote error={proposal.error} reconnect={proposal.reconnect} />
       </div>
 
+      <div className="card divide-y divide-border overflow-hidden">
       {s.map((d, i) => {
         const errors = d.enabled ? validateDay(d) : [];
+        const on = open === i;
         return (
-          <section key={i} className="card p-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-semibold capitalize">{WEEKDAYS[i]}</h3>
-              <label className="flex items-center gap-2 text-sm text-muted">
+          <section key={i}>
+            <div className="flex items-center gap-2 pr-4">
+              <button
+                type="button"
+                aria-expanded={on}
+                disabled={!d.enabled}
+                onClick={() => setOpen(on ? null : i)}
+                className="flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left transition-colors enabled:hover:bg-surface-2 enabled:active:bg-surface-2"
+              >
+                <ChevronDown className={`size-4 shrink-0 text-muted transition-transform ${on && d.enabled ? "rotate-180" : ""} ${d.enabled ? "" : "invisible"}`} />
+                <span className="min-w-0 flex-1">
+                  <span className={`block font-semibold first-letter:uppercase ${d.enabled ? "" : "text-muted"}`}>{WEEKDAYS[i]}</span>
+                  <span className={`block truncate text-[13px] ${errors.length ? "text-danger" : "text-muted"}`}>
+                    {!d.enabled ? "niente scuola" : errors.length ? "da correggere" : d.periods.length ? `${entryOf(d)}–${exitOf(d)} · ${d.periods.length} ore` : "nessuna ora"}
+                  </span>
+                </span>
+              </button>
+              <label className="flex items-center gap-2 py-3 text-sm text-muted">
                 Scuola
-                <input type="checkbox" className="size-5 accent-[var(--accent)]" checked={d.enabled} onChange={(e) => update(i, (x) => ({ ...x, enabled: e.target.checked }))} />
+                <input
+                  type="checkbox"
+                  className="size-5 accent-[var(--accent)]"
+                  checked={d.enabled}
+                  onChange={(e) => {
+                    update(i, (x) => ({ ...x, enabled: e.target.checked }));
+                    // A day just switched on without hours needs some.
+                    if (e.target.checked && !d.periods.length) setOpen(i);
+                  }}
+                />
               </label>
             </div>
-            {d.enabled && (
-              <div className="mt-3 space-y-2">
+            {d.enabled && on && (
+              <div className="animate-[rise_200ms_ease-out] space-y-2 px-4 pb-4 pt-1">
                 <div className="grid grid-cols-2 gap-2">
                   <label>
                     <span className="label">Ingresso</span>
@@ -127,7 +153,7 @@ export function ScheduleEditor({ initial, first }: { initial: Schedule; first?: 
                   </button>
                   {i < 5 && (
                     <button className="btn-ghost flex-1 py-2 text-sm" onClick={() => copyToWeekdays(i)}>
-                      <Copy className="size-4" /> Copia su lun–ven
+                      <Copy className="size-4" /> Copia lun–ven
                     </button>
                   )}
                 </div>
@@ -137,21 +163,21 @@ export function ScheduleEditor({ initial, first }: { initial: Schedule; first?: 
         );
       })}
 
-      <ErrorNote error={error} reconnect={reconnect} />
-      <div className={`pb-safe sticky z-20 ${drawer ? "bottom-2" : "bottom-24 lg:bottom-6"}`}>
-        <button
-          className="btn-primary w-full py-3.5 text-base shadow-lg"
-          disabled={pending}
-          onClick={() =>
-            exec(() => saveSchedule(s), () => {
-              setSaved(true);
-              if (first) router.push("/");
-            })
-          }
-        >
-          {pending ? <Spinner /> : saved ? <Check className="size-4" /> : null} {saved ? "Salvato" : first ? "Salva e inizia" : "Salva orario"}
-        </button>
       </div>
+
+      <FormBar
+        label={saved ? "Salvato" : first ? "Salva e inizia" : "Salva orario"}
+        icon={saved ? <Check className="size-4" /> : null}
+        pending={pending}
+        error={error}
+        reconnect={reconnect}
+        onClick={() =>
+          exec(() => saveSchedule(s), () => {
+            setSaved(true);
+            if (first) router.push("/");
+          })
+        }
+      />
     </div>
   );
 }

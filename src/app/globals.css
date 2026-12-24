@@ -51,6 +51,8 @@
 }
 
 html {
+  /* Where the scrollbar takes room, keep it: pages of different heights (and the open drawer) don't shift. */
+  scrollbar-gutter: stable;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
 }
@@ -190,4 +192,12 @@ input::-webkit-date-and-time-value {
 }
 code {
   overflow-wrap: anywhere;
+}
+
+/* On a phone a form in the drawer keeps its button at the bottom: messages go under the drawer's top bar instead. */
+@media (width < 64rem) {
+  body:has([data-drawer-bar]) [data-toasts] {
+    top: calc(env(safe-area-inset-top) + 3.25rem);
+    bottom: auto;
+  }
 }

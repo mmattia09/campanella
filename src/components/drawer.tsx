@@ -1,8 +1,9 @@
 "use client";
 
 import { usePathname, useRouter, useSelectedLayoutSegment } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, X } from "lucide-react";
+import { REPLACE_EVENT } from "./saves";
 
 /**
  * Pages that open in the side drawer when reached from inside the app (the
@@ -16,6 +17,8 @@ const CLOSE_MS = 200;
 type DrawerApi = {
   /** Slide out and go back to the page under the drawer. */
   close: () => void;
+  /** Go to another drawer page in place of this one: "Indietro" skips it. */
+  replace: (href: string) => void;
 };
 
 const DrawerContext = createContext<DrawerApi | null>(null);
@@ -33,6 +36,13 @@ export function useLeave(): (href: string) => void {
   const drawer = useDrawer();
   const router = useRouter();
   return useCallback((href: string) => (drawer ? drawer.close() : router.push(href)), [drawer, router]);
+}
+
+/** Go to `href` in place of the current page: a form that became the thing it created. */
+export function useReplace(): (href: string) => void {
+  const drawer = useDrawer();
+  const router = useRouter();
+  return useCallback((href: string) => (drawer ? drawer.replace(href) : router.replace(href)), [drawer, router]);
 }
 
 /**
@@ -55,8 +65,11 @@ function DrawerPanel({ pathname, children }: { pathname: string; children: React
   const panel = useRef<HTMLDivElement>(null);
   // The drawer pages visited since it opened, to know how far back "close" goes.
   const [stack, setStack] = useState<string[]>([pathname]);
+  const [replacing, setReplacing] = useState<string | null>(null);
   if (stack.at(-1) !== pathname) {
-    setStack(stack.at(-2) === pathname ? stack.slice(0, -1) : [...stack, pathname]);
+    if (replacing === pathname) setStack([...stack.slice(0, -1), pathname]);
+    else setStack(stack.at(-2) === pathname ? stack.slice(0, -1) : [...stack, pathname]);
+    setReplacing(null);
   }
   const depth = stack.length;
 
@@ -65,6 +78,39 @@ function DrawerPanel({ pathname, children }: { pathname: string; children: React
     setTimeout(() => window.history.go(-depth), CLOSE_MS);
   }, [depth]);
 
+  const replace = useCallback(
+    (href: string) => {
+      setReplacing(new URL(href, window.location.origin).pathname);
+      router.replace(href);
+    },
+    [router],
+  );
+
+  useEffect(() => {
+    const onReplace = (e: Event) => {
+      e.preventDefault();
+      replace((e as CustomEvent<string>).detail);
+    };
+    window.addEventListener(REPLACE_EVENT, onReplace);
+    return () => window.removeEventListener(REPLACE_EVENT, onReplace);
+  }, [replace]);
+
+  // The page underneath is out of reach (Tab, screen readers) until the drawer
+  // closes, and gets the focus back then.
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const before = document.activeElement;
+    const others = [...(root.current?.parentElement?.children ?? [])].filter(
+      (el): el is HTMLElement => el instanceof HTMLElement && el !== root.current && !("toasts" in el.dataset),
+    );
+    for (const el of others) el.inert = true;
+    panel.current?.focus();
+    return () => {
+      for (const el of others) el.inert = false;
+      if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true });
+    };
+  }, []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
@@ -72,7 +118,6 @@ function DrawerPanel({ pathname, children }: { pathname: string; children: React
     document.addEventListener("keydown", onKey);
     const overflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = "hidden";
-    panel.current?.focus();
     return () => {
       document.removeEventListener("keydown", onKey);
       document.documentElement.style.overflow = overflow;
@@ -85,9 +130,10 @@ function DrawerPanel({ pathname, children }: { pathname: string; children: React
     body.current?.scrollTo({ top: 0 });
   }, [pathname]);
 
+  const api = useMemo(() => ({ close, replace }), [close, replace]);
   return (
-    <DrawerContext.Provider value={{ close }}>
-      <div className="fixed inset-0 z-40" role="dialog" aria-modal="true">
+    <DrawerContext.Provider value={api}>
+      <div ref={root} className="fixed inset-0 z-40" role="dialog" aria-modal="true">
         <div
           className={`absolute inset-0 bg-black/40 ${closing ? "animate-[fade-out_200ms_ease-in_forwards]" : "animate-[fade-in_200ms_ease-out]"}`}
           onClick={close}

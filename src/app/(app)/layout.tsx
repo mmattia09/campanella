@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { AppNav, SideNav } from "@/components/app-nav";
 import { CalendarSync, RefreshButton } from "@/components/calendar-sync";
 import { DrawerShell } from "@/components/drawer";
+import { Toaster } from "@/components/toast";
 import { eventsVersion } from "@/lib/events";
 import { getCalendar } from "@/lib/config";
 import { googleStatus } from "@/lib/google";
@@ -22,8 +23,8 @@ export default async function AppLayout({ children, drawer }: { children: React.
   return (
     <div className="pt-safe min-h-dvh pb-28 lg:pb-12 lg:pl-60">
       <SideNav inboxCount={countInbox()} calendarName={calendar?.name ?? "Nessun calendario"} />
-      {/* Narrow pages by default; [data-wide] gets a desktop's width, [data-full] all of it. */}
-      <div className="mx-auto max-w-xl lg:max-w-3xl lg:px-8 lg:pt-8 lg:has-[[data-wide]]:max-w-7xl lg:has-[[data-full]]:max-w-none">
+      {/* Narrow pages by default; [data-wide] gets a desktop's width, [data-full] all of it (on tablets too). */}
+      <div className="mx-auto max-w-xl md:px-3 md:has-[[data-wide]]:max-w-3xl md:has-[[data-full]]:max-w-none lg:max-w-3xl lg:px-8 lg:pt-8 lg:has-[[data-wide]]:max-w-7xl lg:has-[[data-full]]:max-w-none">
         <div className="flex items-center justify-between px-4 pb-1 pt-3 lg:hidden">
           <Link href="/" className="flex items-center gap-2 text-sm font-semibold text-muted">
             <span className="flex size-6 items-center justify-center rounded-md bg-accent text-accent-text">
@@ -50,11 +51,13 @@ export default async function AppLayout({ children, drawer }: { children: React.
       </div>
       <AppNav inboxCount={countInbox()} />
       <DrawerShell>{drawer}</DrawerShell>
-      {calendar && status === "ok" && (
-        <Suspense>
-          <CalendarSync version={eventsVersion()} />
-        </Suspense>
-      )}
+      <Toaster>
+        {calendar && status === "ok" && (
+          <Suspense>
+            <CalendarSync version={eventsVersion()} />
+          </Suspense>
+        )}
+      </Toaster>
     </div>
   );
 }

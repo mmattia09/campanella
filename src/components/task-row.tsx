@@ -4,42 +4,50 @@ import Link from "next/link";
 import { useOptimistic } from "react";
 import { CheckCircle2, Circle } from "lucide-react";
 import { toggleTaskDone } from "@/app/actions";
-import type { TaskProgress } from "@/lib/event-model";
-import { diffDays, formatHours, relativeDay } from "@/lib/time";
+import { describeHours, type TaskProgress } from "@/lib/event-model";
+import { diffDays, relativeDay } from "@/lib/time";
+import { toast, toastError } from "./toast";
 import { useAction } from "./use-action";
 import { SubjectTag } from "./ui";
 
-export function Progress({ value, max }: { value: number; max: number }) {
-  const pct = max > 0 ? Math.min(100, (value / max) * 100) : 0;
+/** Hours done, in full colour, over the hours planned in sessions, lighter. */
+export function Progress({ value, planned = 0, max }: { value: number; planned?: number; max: number }) {
+  const pct = (n: number) => `${max > 0 ? Math.min(100, (n / max) * 100) : 0}%`;
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
-      <div className="h-full rounded-full bg-ok transition-all" style={{ width: `${pct}%` }} />
+    <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
+      <div className="absolute inset-y-0 left-0 rounded-full bg-ok/35 transition-all" style={{ width: pct(planned) }} />
+      <div className="absolute inset-y-0 left-0 rounded-full bg-ok transition-all" style={{ width: pct(value) }} />
     </div>
   );
 }
 
 /**
- * A task in a list: the circle marks it done (or not) at once, the rest opens
- * it. `showDue` is off where the list is already grouped by day.
- */
-/**
  * Done / not done from the circle, shown at once. Past the action's answer
  * the page shows the server's copy, which has the change before Google does;
- * if Google then refuses it, the next sync puts the page back.
+ * if Google then refuses it, the next sync puts the page back. Marked done, a
+ * task may leave the list it was in: the message that follows can undo it.
  */
 export function useTaskToggle(t: TaskProgress) {
   const { pending, error, exec } = useAction();
   const [complete, setComplete] = useOptimistic(t.complete);
   const toggle = () => {
     const next = !complete;
-    exec(() => {
-      setComplete(next);
-      return toggleTaskDone(t.eventId, t.id, next);
-    });
+    exec(
+      () => {
+        setComplete(next);
+        return toggleTaskDone(t.eventId, t.id, next);
+      },
+      () => next && toast({ message: `Fatto: ${t.title}`, undo: () => toggleTaskDone(t.eventId, t.id, false) }),
+      { onFail: toastError },
+    );
   };
   return { complete, toggle, pending, error };
 }
 
+/**
+ * A task in a list: the circle marks it done (or not) at once, the rest opens
+ * it. `showDue` is off where the list is already grouped by day.
+ */
 export function TaskRow({ task: t, today, showDue = true }: { task: TaskProgress; today: string; showDue?: boolean }) {
   const { complete, toggle, pending, error } = useTaskToggle(t);
   const late = !complete && diffDays(today, t.dueDate) < 0;
@@ -64,14 +72,9 @@ export function TaskRow({ task: t, today, showDue = true }: { task: TaskProgress
         </span>
         <span className="flex flex-wrap gap-x-2 text-[13px] text-muted">
           {(showDue || late) && <span className={late ? "font-semibold text-danger" : ""}>per {relativeDay(t.dueDate, today)}</span>}
-          {t.hours > 0 && (
-            <span>
-              {formatHours(t.doneHours)} / {formatHours(t.hours)}
-              {t.remaining > 0 && !complete ? ` · ${formatHours(t.remaining)} da pianificare` : ""}
-            </span>
-          )}
+          {t.hours > 0 && !complete && <span>{describeHours(t)}</span>}
         </span>
-        {t.hours > 0 && !complete && <Progress value={t.doneHours} max={t.hours} />}
+        {t.planned > 0 && t.hours > 0 && !complete && <Progress value={t.doneHours} planned={t.planned} max={t.hours} />}
       </Link>
     </div>
   );
@@ -82,7 +85,7 @@ export function TaskChip({ task: t, compact = false }: { task: TaskProgress; com
   const { complete, toggle, pending, error } = useTaskToggle(t);
   const size = compact ? "size-3.5" : "size-4";
   return (
-    <div className={`flex min-w-0 items-center rounded-md border border-border bg-surface ${compact ? "text-[10px] lg:text-xs" : "text-[13px]"}`}>
+    <div className={`flex min-w-0 items-center rounded-md border border-border bg-surface ${compact ? "text-[10px] md:text-xs" : "text-[13px]"}`}>
       <button
         type="button"
         onClick={toggle}
@@ -90,7 +93,7 @@ export function TaskChip({ task: t, compact = false }: { task: TaskProgress; com
         aria-pressed={complete}
         aria-label={complete ? `Segna «${t.title}» come da fare` : `Segna «${t.title}» come fatto`}
         title={error ?? undefined}
-        className={`shrink-0 ${compact ? "py-1 pl-1 pr-0.5" : "py-1 pl-1.5 pr-1"}`}
+        className={`shrink-0 ${compact ? "py-1 pl-1 pr-0.5" : "py-1 pl-1.5 pr-1"} pointer-coarse:py-2 pointer-coarse:pl-2.5 pointer-coarse:pr-2`}
       >
         {complete ? <CheckCircle2 className={`${size} animate-[pop_250ms_ease-out] text-ok`} /> : <Circle className={`${size} ${error ? "text-danger" : "text-muted"}`} />}
       </button>

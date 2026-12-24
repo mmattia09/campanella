@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CalendarDays } from "lucide-react";
 import type { TaskProgress } from "@/lib/event-model";
 import type { Schedule } from "@/lib/schedule";
-import { diffDays, formatDateLong, formatHours, todayRome } from "@/lib/time";
+import { daysAway, diffDays, formatDateLong, formatHours, todayRome } from "@/lib/time";
 import { SessionPlanner } from "./session-planner";
 import { SessionList, TaskControls } from "./task-editor";
 import { SubjectTag } from "./ui";
@@ -27,7 +27,7 @@ export function TaskDetail({
 }) {
   const today = todayRome();
   const left = diffDays(today, task.dueDate);
-  const due = task.complete ? null : left < 0 ? "in ritardo" : left === 0 ? "per oggi" : left === 1 ? "per domani" : `tra ${left} giorni`;
+  const due = task.complete ? null : left < 0 ? "in ritardo" : left <= 1 ? `per ${daysAway(task.dueDate, today)}` : daysAway(task.dueDate, today);
   return (
     <div data-wide={wide || undefined} className="@container">
       <div className="space-y-5 @3xl:grid @3xl:grid-cols-2 @3xl:items-start @3xl:gap-8 @3xl:space-y-0">

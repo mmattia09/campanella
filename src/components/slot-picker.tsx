@@ -1,7 +1,7 @@
 "use client";
 
-import { dayOf, type Schedule } from "@/lib/schedule";
-import { addDays, formatDateShort, todayRome, WEEKDAYS_SHORT, weekdayOf, type DateStr } from "@/lib/time";
+import { dayOf, periodsRange, type Schedule } from "@/lib/schedule";
+import { addDays, formatDateLong, formatDateShort, todayRome, WEEKDAYS_SHORT, weekdayOf, type DateStr } from "@/lib/time";
 import type { SlotInput } from "@/app/actions";
 
 export type SlotState = {
@@ -27,12 +27,56 @@ export function slotToInput(s: SlotState): SlotInput | null {
   return { mode: "ore", date: s.date, from: s.from, to: s.to ?? s.from };
 }
 
+/** An event's current place, as the picker shows it: its periods when it sits exactly on them. */
+export function eventSlot(schedule: Schedule, e: { date: DateStr; start: string | null; end: string | null; periods: number[] }): SlotState {
+  const base = { date: e.date, from: null, to: null, start: e.start ?? "15:00", end: e.end ?? "16:00" };
+  if (!e.start || !e.end) return { ...base, mode: "giornata" };
+  const [from, to] = [e.periods[0], e.periods.at(-1)];
+  const range = from && to ? periodsRange(dayOf(schedule, weekdayOf(e.date)), from, to) : null;
+  if (from && to && range?.start === e.start && range.end === e.end) return { ...base, mode: "ore", from, to };
+  return { ...base, mode: "orario" };
+}
+
+/** A week of days from `first`, one tap each, and a date field for any other. */
+export function DayPicker({ value, onChange, first }: { value?: DateStr; onChange: (d: DateStr) => void; first: DateStr }) {
+  const today = todayRome();
+  const quick = Array.from({ length: 7 }, (_, i) => addDays(first, i));
+  const other = !!value && !quick.includes(value);
+  return (
+    <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+      {quick.map((d) => (
+        <button
+          type="button"
+          key={d}
+          onClick={() => onChange(d)}
+          aria-pressed={value === d}
+          aria-label={formatDateLong(d)}
+          className={`flex min-w-0 flex-col items-center rounded-xl border py-1.5 transition active:scale-95 ${
+            value === d ? "border-accent bg-accent text-accent-text shadow-sm" : "border-border bg-surface hover:border-muted"
+          }`}
+        >
+          <span className={`text-[10px] font-semibold uppercase ${value === d ? "" : "text-muted"}`}>{d === today ? "oggi" : WEEKDAYS_SHORT[weekdayOf(d) - 1]}</span>
+          <span className="text-lg font-bold leading-tight tabular-nums">{Number(d.slice(8))}</span>
+        </button>
+      ))}
+      <label className={`col-span-7 mt-1 flex items-center justify-between gap-3 rounded-xl border px-3 ${other ? "border-accent bg-accent-soft" : "border-border bg-surface"}`}>
+        <span className="shrink-0 text-sm text-muted">Altro giorno</span>
+        <input
+          type="date"
+          className="min-w-0 bg-transparent text-right text-[16px] font-medium outline-none"
+          value={value ?? ""}
+          onChange={(e) => e.target.value && onChange(e.target.value)}
+        />
+      </label>
+    </div>
+  );
+}
+
 /** Pick a day, then school periods ("3ª ora", or 2ª–3ª), a free time or the whole day. */
 export function SlotPicker({ schedule, value, onChange, allowAllDay = true }: { schedule: Schedule; value: SlotState; onChange: (s: SlotState) => void; allowAllDay?: boolean }) {
   const today = todayRome();
   const day = dayOf(schedule, weekdayOf(value.date));
   const school = day.enabled && day.periods.length > 0;
-  const quick = Array.from({ length: 7 }, (_, i) => addDays(today, i));
 
   function setDate(date: DateStr) {
     const d = dayOf(schedule, weekdayOf(date));
@@ -60,33 +104,7 @@ export function SlotPicker({ schedule, value, onChange, allowAllDay = true }: { 
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
-        {quick.map((d) => (
-          <button
-            type="button"
-            key={d}
-            onClick={() => setDate(d)}
-            aria-pressed={value.date === d}
-            className={`flex min-w-0 flex-col items-center rounded-xl border py-1.5 transition active:scale-95 ${
-              value.date === d ? "border-accent bg-accent text-accent-text shadow-sm" : "border-border bg-surface hover:border-muted"
-            }`}
-          >
-            <span className={`text-[10px] font-semibold uppercase ${value.date === d ? "" : "text-muted"}`}>
-              {d === today ? "oggi" : WEEKDAYS_SHORT[weekdayOf(d) - 1]}
-            </span>
-            <span className="text-lg font-bold leading-tight tabular-nums">{Number(d.slice(8))}</span>
-          </button>
-        ))}
-        <label className={`col-span-7 mt-1 flex items-center justify-between gap-3 rounded-xl border px-3 ${quick.includes(value.date) ? "border-border bg-surface" : "border-accent bg-accent-soft"}`}>
-          <span className="shrink-0 text-sm text-muted">Altro giorno</span>
-          <input
-            type="date"
-            className="min-w-0 bg-transparent text-right text-[16px] font-medium outline-none"
-            value={value.date}
-            onChange={(e) => e.target.value && setDate(e.target.value)}
-          />
-        </label>
-      </div>
+      <DayPicker value={value.date} onChange={setDate} first={today} />
 
       <div className="flex rounded-xl bg-surface-2 p-1 text-sm font-medium">
         {(
@@ -101,6 +119,7 @@ export function SlotPicker({ schedule, value, onChange, allowAllDay = true }: { 
             key={m}
             disabled={m === "ore" && !school}
             onClick={() => onChange({ ...value, mode: m })}
+            aria-pressed={value.mode === m}
             className={`flex-1 rounded-lg py-1.5 disabled:opacity-40 ${value.mode === m ? "bg-surface shadow-sm" : "text-muted"}`}
           >
             {label}

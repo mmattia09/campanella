@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, fromRome, isDateStr, startOfWeek, toRome, weekdayOf, formatDateLong, formatHours } from "../time";
+import { addDays, daysAway, fromRome, isDateStr, startOfWeek, toRome, weekdayOf, formatDateLong, formatHours } from "../time";
 
 describe("Europe/Rome conversions", () => {
   it("handles winter (UTC+1) and summer (UTC+2) offsets", () => {
@@ -46,5 +46,18 @@ describe("formatHours", () => {
     expect(formatHours(1)).toBe("1 h");
     expect(formatHours(1.5)).toBe("1 h 30");
     expect(formatHours(2.75)).toBe("2 h 45");
+  });
+});
+
+describe("daysAway", () => {
+  it("counts the days from today, by name when next to it", () => {
+    const today = "2026-10-05";
+    expect(["2026-10-05", "2026-10-06", "2026-10-09", "2026-10-04", "2026-10-02"].map((d) => daysAway(d, today))).toEqual([
+      "oggi",
+      "domani",
+      "tra 4 giorni",
+      "ieri",
+      "3 giorni fa",
+    ]);
   });
 });

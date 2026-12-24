@@ -1,6 +1,7 @@
 import { Bell } from "lucide-react";
 import { GoogleProblem } from "@/components/google-problem";
 import { TaskDetail } from "@/components/task-detail";
+import { Toaster } from "@/components/toast";
 import { OrganizeForm } from "@/components/task-editor";
 import { getSchedule } from "@/lib/config";
 import { subjectsFrom } from "@/lib/event-model";
@@ -65,6 +66,7 @@ export default async function OrganizePage({ params }: { params: Promise<{ token
         Campanella
       </p>
       {body}
+      <Toaster />
     </div>
   );
 }
