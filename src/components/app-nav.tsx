@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { RefreshButton } from "./calendar-sync";
+import { isDateStr, startOfWeek, todayRome } from "@/lib/time";
 import { Bell, CalendarDays, Home, Inbox, ListChecks, Plus, Settings } from "lucide-react";
 
 const TABS = [
@@ -17,9 +18,21 @@ function isActive(path: string, href: string) {
   return href === "/" ? path === "/" : path.startsWith(href);
 }
 
+/** Where "Aggiungi" goes: from another day or week of the calendar, on that day (or that Monday). */
+function useAddHref(): string {
+  const path = usePathname();
+  const params = useSearchParams();
+  const date = params.get("data");
+  if (path !== "/calendario" || !isDateStr(date)) return "/aggiungi";
+  const today = todayRome();
+  const day = params.get("vista") === "giorno" ? date : startOfWeek(date) === startOfWeek(today) ? today : startOfWeek(date);
+  return day === today ? "/aggiungi" : `/aggiungi?data=${day}`;
+}
+
 /** Bottom tab bar on phones and tablets. */
 export function AppNav({ inboxCount }: { inboxCount: number }) {
   const path = usePathname();
+  const add = useAddHref();
   return (
     <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/90 backdrop-blur-lg lg:hidden">
       <ul className="mx-auto flex max-w-xl items-stretch justify-around px-2 pt-1.5">
@@ -28,7 +41,7 @@ export function AppNav({ inboxCount }: { inboxCount: number }) {
           return (
             <li key={href} className="flex-1">
               <Link
-                href={href}
+                href={primary ? add : href}
                 className={`relative flex flex-col items-center gap-0.5 rounded-xl py-1 text-[11px] font-medium ${active ? "text-accent" : "text-muted"}`}
                 aria-current={active ? "page" : undefined}
               >
@@ -57,6 +70,7 @@ export function AppNav({ inboxCount }: { inboxCount: number }) {
 /** Sidebar on large screens: the same destinations, plus settings. */
 export function SideNav({ inboxCount, calendarName }: { inboxCount: number; calendarName: string }) {
   const path = usePathname();
+  const add = useAddHref();
   const items = [...TABS.filter((t) => !t.primary), { href: "/impostazioni", label: "Impostazioni", icon: Settings }];
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border bg-surface px-3 py-5 lg:flex">
@@ -69,7 +83,7 @@ export function SideNav({ inboxCount, calendarName }: { inboxCount: number; cale
           <span className="block truncate text-xs text-muted">{calendarName}</span>
         </span>
       </Link>
-      <Link href="/aggiungi" className="btn-primary mb-4 w-full">
+      <Link href={add} className="btn-primary mb-4 w-full">
         <Plus className="size-4" strokeWidth={2.5} /> Aggiungi
       </Link>
       <ul className="space-y-0.5">

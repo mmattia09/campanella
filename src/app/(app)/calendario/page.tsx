@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { headers } from "next/headers";
 import { userAgent } from "next/server";
+import { CalendarMoves } from "@/components/calendar-moves";
 import { GoogleProblem } from "@/components/google-problem";
 import { TimeGrid } from "@/components/timeline";
 import type { CalEvent, TaskProgress } from "@/lib/event-model";
@@ -53,9 +54,18 @@ type ViewProps = { view: View; date: DateStr; today: DateStr; schedule: Schedule
 
 const href = (d: string, v: View) => `/calendario?vista=${v}&data=${d}`;
 
+/** One day, or one week, back and ahead. */
+function around(view: View, date: DateStr) {
+  const step = view === "giorno" ? 1 : 7;
+  return { prev: href(addDays(date, -step), view), next: href(addDays(date, step), view) };
+}
+
 function CalendarHeader({ view, date, today }: ViewProps) {
   const from = view === "giorno" ? date : startOfWeek(date);
-  const step = view === "giorno" ? 1 : 7;
+  const { prev, next } = around(view, date);
+  // Always there, off when there is nothing to go back to: the arrows and the
+  // view switch keep their place while clicking through the weeks.
+  const current = from === (view === "giorno" ? today : startOfWeek(today));
   const title =
     view === "giorno"
       ? formatDateLong(date)
@@ -64,10 +74,10 @@ function CalendarHeader({ view, date, today }: ViewProps) {
     <div className="mb-4 space-y-4 lg:flex lg:items-center lg:gap-4 lg:space-y-0">
       <div className="flex min-w-0 flex-1 items-center gap-2 px-1">
         <h1 className="min-w-0 flex-1 truncate text-[22px] font-bold tracking-tight first-letter:uppercase lg:text-[26px]">{title}</h1>
-        <Link href={href(addDays(date, -step), view)} className="btn-secondary size-10 p-0" aria-label="Precedente">
+        <Link href={prev} className="btn-secondary size-10 p-0" aria-label="Precedente">
           <ChevronLeft className="size-5" />
         </Link>
-        <Link href={href(addDays(date, step), view)} className="btn-secondary size-10 p-0" aria-label="Successivo">
+        <Link href={next} className="btn-secondary size-10 p-0" aria-label="Successivo">
           <ChevronRight className="size-5" />
         </Link>
       </div>
@@ -79,7 +89,11 @@ function CalendarHeader({ view, date, today }: ViewProps) {
             </Link>
           ))}
         </div>
-        {date !== today && (
+        {current ? (
+          <span aria-disabled className="btn-secondary pointer-events-none py-2 opacity-45">
+            Oggi
+          </span>
+        ) : (
           <Link href={href(today, view)} className="btn-secondary py-2">
             Oggi
           </Link>
@@ -98,7 +112,7 @@ function CalendarGrid({ view, date, schedule, calColor, events, tasks }: ViewPro
     days = all.filter((d, i) => i < 5 || dayOf(schedule, weekdayOf(d)).enabled || eventsOnDay(events, d).length > 0);
   }
   return (
-    <>
+    <CalendarMoves {...around(view, date)}>
       <TimeGrid
         compact={view === "settimana"}
         fill
@@ -114,6 +128,6 @@ function CalendarGrid({ view, date, schedule, calColor, events, tasks }: ViewPro
         <span className="lg:hidden">Tocca</span>
         <span className="hidden lg:inline">Clicca</span> un&apos;ora libera per aggiungere lì una verifica, un&apos;interrogazione, una supplenza o un evento.
       </p>
-    </>
+    </CalendarMoves>
   );
 }
